@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex,nofollow" />
+<title>Nush AI — Admin</title>
+<style>
+:root{--bg:#FAF8F3;--card:#fff;--ink:#1C211E;--muted:#7A817C;--line:#E7E3D8;--green:#1E5B3F;--lime:#C6E86B;--warn:#C77A12;--err:#C2410C}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--green);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:20px}.logo{width:30px;height:30px;border-radius:9px;background:var(--lime);display:inline-block}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}nav button{background:transparent;color:#fff;border:1px solid #ffffff55}
+nav button.on{background:var(--lime);color:#1C2A12;border-color:var(--lime)}
+main{max-width:1200px;margin:0 auto;padding:20px}
+button{border:0;border-radius:999px;padding:9px 16px;font-weight:700;cursor:pointer;background:var(--green);color:#fff}
+button.ghost{background:#F0EDE4;color:var(--ink)}button.warn{background:var(--err)}
+input,select,textarea{border:1px solid var(--line);border-radius:12px;padding:10px;font-size:14px;background:#fff;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.k{color:var(--muted);font-size:13px}.v{font-size:26px;font-weight:800}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px;vertical-align:top}th{background:#F0EDE4}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}.row>*{flex:1;min-width:140px}
+.pill{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#E4F0E7;color:var(--green)}
+.pill.est{background:#FFF1DB;color:var(--warn)}.pill.pend{background:#FDE7DD;color:var(--err)}
+#login{max-width:380px;margin:80px auto}.err{color:var(--err)}.scroll{overflow-x:auto}
+h2{margin:8px 0 12px}
+</style>
+</head>
+<body>
+<header><span class="logo"></span><b>Nush AI Admin</b>
+<nav id="nav" hidden>
+<button data-t="overview" class="on">Overview</button><button data-t="users">Users</button><button data-t="foods">Foods</button>
+<button data-t="recipes">Recipes</button><button data-t="config">Plans & limits</button><button data-t="feedback">Feedback</button>
+<button id="logout" class="ghost">Log out</button></nav></header>
+<main>
+<div id="login" class="card"><h2>Admin sign in</h2>
+<div class="row"><input id="em" placeholder="Email" autocomplete="username"></div>
+<div class="row"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"></div>
+<button id="go">Sign in</button><p id="lerr" class="err"></p></div>
+<div id="app" hidden></div>
+</main>
+<script>
+const API='/api';let TOK=sessionStorage.getItem('nush_admin')||'';
+const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(p,o={}){const r=await fetch(API+p,{method:o.method||(o.body?'POST':'GET'),headers:{'Content-Type':'application/json',Authorization:'Bearer '+TOK},body:o.body?JSON.stringify(o.body):undefined});
+ if(r.status===401||r.status===403){logout();throw new Error('auth')}const d=await r.json().catch(()=>null);if(!r.ok)throw new Error(d?.detail||'Error');return d}
+function logout(){TOK='';sessionStorage.removeItem('nush_admin');$('#nav').hidden=true;$('#app').hidden=true;$('#login').hidden=false}
+$('#logout').onclick=logout;
+$('#go').onclick=async()=>{$('#lerr').textContent='';try{const r=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});
+ const d=await r.json();if(!r.ok)throw new Error(d.detail);if(d.user.role!=='admin')throw new Error('Not an administrator');TOK=d.token;sessionStorage.setItem('nush_admin',TOK);start()}catch(e){$('#lerr').textContent=e.message}};
+document.querySelectorAll('nav button[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');tabs[b.dataset.t]()});
+function start(){$('#login').hidden=true;$('#nav').hidden=false;$('#app').hidden=false;tabs.overview()}
+const A=h=>$('#app').innerHTML=h;
+const tabs={
+async overview(){const s=await api('/admin/stats');const c=(k,v)=>`<div class="card"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`;
+ A(`<h2>Overview</h2><div class="grid">${c('Registered users',s.users)}${c('New (7 days)',s.new_7d)}${c('Daily active',s.dau)}${c('Monthly active',s.mau)}
+ ${c('AI scans (total)',s.scans)}${c('AI scans today',s.scans_today)}${c('Failed AI requests',s.failed_scans)}${c('Avg scan time',s.avg_scan_ms+' ms')}
+ ${c('Est. AI cost',`$${s.est_ai_cost_usd}`)}${c('Cost per scan',`$${s.cost_per_scan_usd}`)}${c('Pending foods',s.pending_foods)}${c('Open feedback',s.feedback_open)}</div>
+ <div class="card" style="margin-top:12px"><b>Most recognised foods</b><ol>${s.top_foods.map(f=>`<li>${esc(f.name)} — ${f.count}</li>`).join('')||'<li>—</li>'}</ol>
+ <p class="k">${esc(s.subscriptions_note)}</p></div>`)},
+async users(q=''){const u=await api('/admin/users?q='+encodeURIComponent(q));
+ A(`<h2>Users</h2><div class="row"><input id="uq" placeholder="Search email" value="${esc(q)}"><button id="us" style="flex:0">Search</button></div>
+ <p class="k">Only minimal account data is shown. Health and diary data is not visible to administrators.</p><div class="scroll"><table><tr><th>Email</th><th>Role</th><th>Status</th><th>Registered</th><th></th></tr>
+ ${u.map(x=>`<tr><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${esc(x.status)}</td><td>${esc((x.created_at||'').slice(0,10))}</td>
+ <td>${x.role==='admin'?'':`<button class="${x.status==='suspended'?'':'warn'}" data-u="${x.user_id}" data-s="${x.status==='suspended'?'active':'suspended'}">${x.status==='suspended'?'Reactivate':'Suspend'}</button>`}</td></tr>`).join('')}</table></div>`);
+ $('#us').onclick=()=>tabs.users($('#uq').value);
+ document.querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{if(b.dataset.s==='suspended'&&!confirm('Suspend this account?'))return;await api(`/admin/users/${b.dataset.u}/status`,{method:'PUT',body:{status:b.dataset.s}});tabs.users(q)})},
+async foods(status='pending',q=''){const f=await api(`/admin/foods?status=${status}&q=${encodeURIComponent(q)}`);
+ A(`<h2>Food database</h2><div class="row"><select id="fs"><option value="pending">Pending review</option><option value="approved">Approved</option></select>
+ <input id="fq" placeholder="Search" value="${esc(q)}"><button id="fgo" style="flex:0">Filter</button><button id="fnew" class="ghost" style="flex:0">+ New food</button></div>
+ <div id="fform"></div><div class="scroll"><table><tr><th>Name (az / ru / en)</th><th>Per 100 g</th><th>Category</th><th>Status</th><th></th></tr>
+ ${f.map(x=>`<tr><td><b>${esc(x.name_az)}</b><br><span class="k">${esc(x.name_ru)} / ${esc(x.name_en)}</span>${x.barcode?`<br><span class="k">${esc(x.barcode)} ${esc(x.brand)}</span>`:''}</td>
+ <td>${x.kcal} kcal · P${x.protein} C${x.carbs} F${x.fat}</td><td>${esc(x.category)}</td>
+ <td><span class="pill ${x.status==='pending'?'pend':x.verified?'':'est'}">${x.status==='pending'?'pending':x.verified?'verified':'estimated'}</span></td>
+ <td style="white-space:nowrap">${x.status==='pending'?`<button data-ap="${x.id}">Approve</button> <button class="warn" data-rj="${x.id}">Reject</button> `:''}<button class="ghost" data-ed="${x.id}">Edit</button></td></tr>`).join('')}</table></div>`);
+ $('#fs').value=status;$('#fgo').onclick=()=>tabs.foods($('#fs').value,$('#fq').value);$('#fnew').onclick=()=>foodForm(null,()=>tabs.foods(status,q));
+ document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{await api(`/admin/foods/${b.dataset.ap}/approve`,{method:'POST'});tabs.foods(status,q)});
+ document.querySelectorAll('[data-rj]').forEach(b=>b.onclick=async()=>{await api(`/admin/foods/${b.dataset.rj}/reject`,{method:'POST'});tabs.foods(status,q)});
+ document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>foodForm(f.find(x=>x.id===b.dataset.ed),()=>tabs.foods(status,q)))},
+async recipes(){const r=await api('/admin/recipes');
+ A(`<h2>Recipes</h2><button id="rnew" class="ghost">+ New recipe</button><div id="rform"></div><div class="scroll" style="margin-top:12px"><table><tr><th>Title</th><th>Tags</th><th>Nutrition</th><th>Status</th><th></th></tr>
+ ${r.map(x=>`<tr><td><b>${esc(x.title_az)}</b><br><span class="k">${esc(x.title_ru)} / ${esc(x.title_en)}</span></td><td>${esc((x.tags||[]).join(', '))}</td>
+ <td>${x.kcal} kcal · P${x.protein} C${x.carbs} F${x.fat} · ${x.prep_min} min · ${x.cost_azn} ₼</td><td>${x.published?'<span class="pill">published</span>':'<span class="pill est">hidden</span>'}</td>
+ <td><button class="ghost" data-pb="${x.id}">${x.published?'Unpublish':'Publish'}</button></td></tr>`).join('')}</table></div>`);
+ document.querySelectorAll('[data-pb]').forEach(b=>b.onclick=async()=>{await api(`/admin/recipes/${b.dataset.pb}/publish`,{method:'POST'});tabs.recipes()});
+ $('#rnew').onclick=()=>{$('#rform').innerHTML=`<div class="card" style="margin-top:12px"><div class="row"><input id="r_az" placeholder="Title (az)*"><input id="r_ru" placeholder="Title (ru)"><input id="r_en" placeholder="Title (en)"></div>
+ <div class="row"><input id="r_tags" placeholder="Tags: azerbaijani,quick,high_protein,low_calorie,budget,healthy"><input id="r_prep" type="number" placeholder="Prep min"><input id="r_cost" type="number" step="0.1" placeholder="Cost ₼"></div>
+ <div class="row"><input id="r_kcal" type="number" placeholder="kcal"><input id="r_p" type="number" placeholder="Protein g"><input id="r_c" type="number" placeholder="Carbs g"><input id="r_f" type="number" placeholder="Fat g"></div>
+ <div class="row"><textarea id="r_ing" rows="3" placeholder="Ingredients, one per line: name | qty"></textarea><textarea id="r_steps" rows="3" placeholder="Cooking instructions (az)"></textarea></div>
+ <button id="rsave">Save recipe</button> <span id="rerr" class="err"></span></div>`;
+ $('#rsave').onclick=async()=>{try{await api('/admin/recipes',{body:{title_az:$('#r_az').value,title_ru:$('#r_ru').value,title_en:$('#r_en').value,tags:$('#r_tags').value.split(',').map(s=>s.trim()).filter(Boolean),
+ prep_min:+$('#r_prep').value||10,cost_azn:+$('#r_cost').value||0,kcal:+$('#r_kcal').value||0,protein:+$('#r_p').value||0,carbs:+$('#r_c').value||0,fat:+$('#r_f').value||0,
+ ingredients:$('#r_ing').value.split('\n').filter(Boolean).map(l=>{const[n,q]=l.split('|');return{name_az:n.trim(),name_ru:n.trim(),name_en:n.trim(),qty:(q||'').trim()}}),steps_az:$('#r_steps').value}});tabs.recipes()}catch(e){$('#rerr').textContent=e.message}}}},
+async config(){const c=await api('/admin/config');const f=(k,l)=>`<label class="k">${l}<input id="c_${k}" type="number" value="${c[k]}"></label>`;
+ A(`<h2>Plans & limits</h2><div class="card"><p>Prices, trial and billing are managed in RevenueCat / App Store Connect / Google Play Console — see the RevenueCat dashboard for current products and prices. Administrators cannot alter store transactions.</p>
+ <div class="row">${f('free_daily_scans','Free AI scans / day')}${f('premium_daily_scans','Premium AI scans / day')}</div>
+ <div class="row">${f('free_chat_daily','Free assistant messages / day')}${f('premium_chat_daily','Premium assistant messages / day')}</div>
+ <button id="csave">Save</button> <span id="cmsg" class="k"></span></div>`);
+ $('#csave').onclick=async()=>{const b={};['free_daily_scans','premium_daily_scans','free_chat_daily','premium_chat_daily'].forEach(k=>b[k]=+$('#c_'+k).value);await api('/admin/subscription-config',{method:'PUT',body:b});$('#cmsg').textContent='Saved'}},
+async feedback(){const f=await api('/admin/feedback');
+ A(`<h2>Support & feedback</h2><div class="scroll"><table><tr><th>Date</th><th>User</th><th>Message</th><th>Status</th><th></th></tr>
+ ${f.map(x=>`<tr><td>${esc((x.created_at||'').slice(0,10))}</td><td>${esc(x.email)}</td><td>${esc(x.message)}</td><td>${esc(x.status)}</td><td>${x.status==='open'?`<button class="ghost" data-cl="${x.id}">Close</button>`:''}</td></tr>`).join('')||'<tr><td colspan=5>—</td></tr>'}</table></div>`);
+ document.querySelectorAll('[data-cl]').forEach(b=>b.onclick=async()=>{await api(`/admin/feedback/${b.dataset.cl}/close`,{method:'POST'});tabs.feedback()})},
+};
+function foodForm(x,done){const v=k=>esc(x?.[k]??'');const box=$('#fform');
+ box.innerHTML=`<div class="card" style="margin:12px 0"><b>${x?'Edit food':'New food'}</b><div class="row"><input id="f_az" placeholder="Name (az)*" value="${v('name_az')}"><input id="f_ru" placeholder="Name (ru)" value="${v('name_ru')}"><input id="f_en" placeholder="Name (en)" value="${v('name_en')}"></div>
+ <div class="row"><select id="f_cat">${['azerbaijani','meat','fish','dairy','fruits','vegetables','grains','bakery','desserts','drinks','fast_food','international','packaged','other'].map(c=>`<option ${x?.category===c?'selected':''}>${c}</option>`).join('')}</select>
+ <input id="f_serv" type="number" placeholder="Serving g" value="${v('serving_g')||100}"><input id="f_bar" placeholder="Barcode" value="${v('barcode')}"><input id="f_brand" placeholder="Brand" value="${v('brand')}"></div>
+ <div class="row"><input id="f_kcal" type="number" step="0.1" placeholder="kcal /100g" value="${v('kcal')}"><input id="f_p" type="number" step="0.1" placeholder="Protein" value="${v('protein')}"><input id="f_c" type="number" step="0.1" placeholder="Carbs" value="${v('carbs')}"><input id="f_f" type="number" step="0.1" placeholder="Fat" value="${v('fat')}"><input id="f_fi" type="number" step="0.1" placeholder="Fibre" value="${v('fibre')}"></div>
+ <div class="row"><input id="f_ing" placeholder="Ingredients" value="${v('ingredients')}"><input id="f_al" placeholder="Allergens (comma)" value="${esc((x?.allergens||[]).join(','))}"></div>
+ <label><input type="checkbox" id="f_ver" style="width:auto" ${x?.verified?'checked':''}> Verified source (lab / official database) — leave unchecked for estimates</label><br><br>
+ <button id="fsave">Save</button> <span id="ferr" class="err"></span></div>`;
+ $('#fsave').onclick=async()=>{const b={name_az:$('#f_az').value,name_ru:$('#f_ru').value||$('#f_az').value,name_en:$('#f_en').value||$('#f_az').value,category:$('#f_cat').value,serving_g:+$('#f_serv').value||100,
+ barcode:$('#f_bar').value||null,brand:$('#f_brand').value,kcal:+$('#f_kcal').value||0,protein:+$('#f_p').value||0,carbs:+$('#f_c').value||0,fat:+$('#f_f').value||0,fibre:+$('#f_fi').value||0,
+ ingredients:$('#f_ing').value,allergens:$('#f_al').value.split(',').map(s=>s.trim()).filter(Boolean)};const ver=$('#f_ver').checked;
+ try{await api(x?`/admin/foods/${x.id}?verified=${ver}`:`/admin/foods?verified=${ver}`,{method:x?'PUT':'POST',body:b});done()}catch(e){$('#ferr').textContent=e.message}}}
+if(TOK)api('/auth/me').then(u=>u.role==='admin'?start():logout()).catch(logout);
+</script>
+</body>
+</html>

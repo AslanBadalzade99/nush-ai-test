@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+**/node_modules/
+**/.expo/
+**/.metro-cache/
+**/dist/
+**/build/
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+**/.pytest_cache/
+coverage/
+*.tsbuildinfo

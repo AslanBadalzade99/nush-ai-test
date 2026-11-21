@@ -1,0 +1,148 @@
+import { router } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { Modal, Pressable, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { api, todayBaku } from "@/src/api";
+import { optimisticWater, refreshDiary, useDiary } from "@/src/data";
+import { useI18n } from "@/src/i18n";
+import { usesNativeTabs } from "@/src/navigation";
+import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { Btn, Card, Chip, Field, Header, Ionicons, toast, useText, Wrap } from "@/src/ui";
+import { Ring } from "@/src/ui";
+import { NushMascot } from "@/src/mascot";
+
+const shift = (d: string, n: number) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
+
+export default function Diary() {
+  const { t, lang } = useI18n();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const s = useS();
+  const tx = useText();
+  const params = useLocalSearchParams<{ date?: string }>();
+  const [date, setDate] = useState(params.date || todayBaku());
+  useEffect(() => { if (params.date) setDate(params.date); }, [params.date]);
+  const { data } = useDiary(date, lang);
+  const [water, setWater] = useState("");
+  const [act, setAct] = useState("walking");
+  const [mins, setMins] = useState("");
+  const [steps, setSteps] = useState("");
+  const [distance, setDistance] = useState("");
+  const [showActivity, setShowActivity] = useState(false);
+  const activities = data?.activities ?? [];
+  const activityTotals = activities.reduce((total: { kcal: number; steps: number; minutes: number }, item: any) => ({
+    kcal: total.kcal + (item.kcal_estimate || 0), steps: total.steps + (item.steps || 0), minutes: total.minutes + (item.minutes || 0),
+  }), { kcal: 0, steps: 0, minutes: 0 });
+  const dateLabel = new Date(`${date}T12:00:00Z`).toLocaleDateString(lang, { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+
+  const del = async (id: string) => { await api(`/meals/${id}`, { method: "DELETE" }); refreshDiary(); };
+  const addWater = async () => {
+    if (!+water) return;
+    const ml = +water;
+    optimisticWater(date, ml);
+    try { await api("/water", { body: { ml, date } }); setWater(""); toast(t.saved); }
+    catch { optimisticWater(date, -ml); toast(t.network); }
+  };
+  const addAct = async () => {
+    if (!(+mins > 0) && !(["walking", "running"].includes(act) && +steps > 0)) return toast(t.activity_empty);
+    try {
+      await api("/activity", { body: { type: act, minutes: +mins || 0, steps: ["walking", "running"].includes(act) ? +steps || 0 : 0,
+        distance_km: ["cycling", "swimming"].includes(act) ? +distance || null : null, date } });
+      setMins(""); setSteps(""); setDistance(""); setShowActivity(false); refreshDiary(); toast(t.saved);
+    } catch { toast(t.error); }
+  };
+
+  return (
+    <View style={s.root}>
+      <Header title={t.tab_diary} right={
+        <View style={s.inline}>
+          <Pressable testID="diary-prev-day" onPress={() => setDate(shift(date, -1))} style={s.nav}><Ionicons name="chevron-back" size={22} color={colors.onSurface} /></Pressable>
+          <Text testID="diary-date" style={tx.h3}>{date === todayBaku() ? t.today : date.slice(5)}</Text>
+          <Pressable testID="diary-next-day" disabled={date >= todayBaku()} onPress={() => setDate(shift(date, 1))} style={s.nav}><Ionicons name="chevron-forward" size={22} color={colors.onSurface} /></Pressable>
+        </View>} />
+      <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.lg }}>
+        <Card testID="diary-totals">
+          <Text style={tx.h2}>{Math.round(data?.totals?.kcal ?? 0)} / {data?.targets?.calories} {t.kcal}</Text>
+          <Text style={tx.muted}>{t.protein} {data?.totals?.protein ?? 0}g · {t.carbs} {data?.totals?.carbs ?? 0}g · {t.fat} {data?.totals?.fat ?? 0}g · {t.fibre} {data?.totals?.fibre ?? 0}g</Text>
+        </Card>
+        {!(data?.meals ?? []).length ? <Card testID="diary-empty" style={s.empty}>
+          <NushMascot size={82} />
+          <View style={{ flex: 1, gap: spacing.xs }}><Text style={tx.h3}>{t.diary_empty}</Text><Text style={tx.muted}>{t.diary_empty_sub}</Text></View>
+          <Btn testID="diary-empty-add" title={t.add_meal} onPress={() => router.push({ pathname: "/add-food", params: { meal: "breakfast", date } })} />
+        </Card> : null}
+        {(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => (
+          <View key={m} style={{ gap: spacing.sm }}>
+            <View style={s.between}>
+              <Text style={tx.h3}>{t[m]}</Text>
+              <Pressable testID={`diary-add-${m}`} onPress={() => router.push({ pathname: "/add-food", params: { meal: m, date } })}><Ionicons name="add-circle" size={28} color={colors.brandPrimary} /></Pressable>
+            </View>
+            {(data?.meals ?? []).filter((x: any) => x.meal_type === m).map((it: any) => (
+              <Card key={it.id} testID={`diary-meal-${it.id}`} style={s.item}>
+                <View style={{ flex: 1 }}>
+                  <Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text>
+                  <Text style={tx.muted}>{Math.round(it.grams)} g · {Math.round(it.kcal)} {t.kcal} · P{Math.round(it.protein)} C{Math.round(it.carbs)} F{Math.round(it.fat)}</Text>
+                </View>
+                <Pressable testID={`diary-delete-${it.id}`} onPress={() => del(it.id)} hitSlop={8}><Ionicons name="trash-outline" size={20} color={colors.error} /></Pressable>
+              </Card>
+            ))}
+          </View>
+        ))}
+        <Card style={{ gap: spacing.sm }}>
+          <Text style={tx.h3}>{t.water}: {((data?.water_ml ?? 0) / 1000).toFixed(2)} L</Text>
+          <View style={s.inline}>
+            <View style={{ flex: 1 }}><Field testID="diary-water-input" placeholder={t.water_custom} keyboardType="number-pad" value={water} onChangeText={setWater} /></View>
+            <Btn testID="diary-water-add" title={t.add} onPress={addWater} />
+          </View>
+        </Card>
+        <Card testID="diary-activity" style={{ gap: spacing.sm }}>
+          <View style={s.between}><Text style={tx.h3}>{t.activity_today}</Text><Text style={tx.muted}>{dateLabel}</Text></View>
+          <View style={s.rings}>
+            {[[t.activity_kcal, activityTotals.kcal, 500, colors.fat, t.kcal], [t.steps_goal, activityTotals.steps, 10000, colors.protein, t.steps], [t.movement_goal, activityTotals.minutes, 30, colors.brandSecondary, t.minutes]].map(([label, value, goal, color, unit]) => (
+              <View key={String(label)} style={s.ringItem}>
+                <Ring size={72} stroke={7} progress={Number(value) / Number(goal)} color={String(color)} track={colors.surfaceTertiary}><Text style={s.ringValue}>{Math.round(Number(value))}</Text></Ring>
+                <Text style={s.ringLabel}>{String(label)}</Text><Text style={tx.muted}>{String(unit)}</Text>
+              </View>
+            ))}
+          </View>
+          {activities.length ? activities.map((activity: any) => <View key={activity.id} style={s.activityRow}>
+            <Ionicons name="walk-outline" size={18} color={colors.brandPrimary} />
+            <Text style={[tx.body, { flex: 1 }]}>{(t as any)[activity.type] ?? activity.type}</Text>
+            <Text style={tx.muted}>{activity.minutes} {t.minutes}{activity.steps ? ` · ${activity.steps} ${t.steps}` : ""}{activity.distance_km ? ` · ${activity.distance_km} km` : ""} · ~{activity.kcal_estimate} {t.kcal}</Text>
+          </View>) : <View style={s.activityEmpty}><NushMascot size={46} /><Text style={[tx.muted, { flex: 1 }]}>{t.no_activity_today}</Text></View>}
+          <Btn testID="diary-add-activity" title={t.log_activity} icon="add" variant="secondary" onPress={() => setShowActivity(true)} />
+        </Card>
+      </KeyboardAwareScrollView>
+      <Modal visible={showActivity} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowActivity(false)}>
+        <View style={s.activityModal}>
+          <Header title={t.log_activity} onBack={() => setShowActivity(false)} />
+          <View style={{ padding: spacing.md, gap: spacing.md }}>
+            <Wrap>{["walking", "running", "cycling", "swimming", "other"].map((kind) => <Chip key={kind} testID={`act-${kind}`} label={(t as any)[kind]} active={act === kind} onPress={() => { setAct(kind); if (!["walking", "running"].includes(kind)) setSteps(""); if (!["cycling", "swimming"].includes(kind)) setDistance(""); }} />)}</Wrap>
+            <Field testID="diary-act-minutes" label={t.minutes} keyboardType="number-pad" value={mins} onChangeText={setMins} />
+            {["walking", "running"].includes(act) ? <Field testID="diary-act-steps" label={t.steps} keyboardType="number-pad" value={steps} onChangeText={setSteps} /> : null}
+            {["cycling", "swimming"].includes(act) ? <Field testID="diary-act-distance" label={t.distance_km} keyboardType="decimal-pad" value={distance} onChangeText={setDistance} /> : null}
+            <Btn testID="diary-act-save" title={t.save} variant="secondary" onPress={addAct} />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const useS = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  inline: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  nav: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
+  item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: 12 },
+  empty: { alignItems: "center", gap: spacing.md },
+  rings: { flexDirection: "row", justifyContent: "space-between", gap: spacing.xs },
+  ringItem: { flex: 1, alignItems: "center", gap: 3 },
+  ringValue: { color: c.onSurface, fontSize: 14, fontWeight: "800" },
+  ringLabel: { color: c.muted, fontSize: 10, fontWeight: "700", textAlign: "center", minHeight: 28 },
+  activityRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.xs },
+  activityEmpty: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  activityModal: { flex: 1, backgroundColor: c.surface },
+}));
