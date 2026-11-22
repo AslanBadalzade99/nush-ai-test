@@ -112,6 +112,7 @@ export default function Login() {
             </View>
           </View>
           <View style={{ gap: spacing.sm }}>
+            <Btn testID="telegram-login-button" title={t.telegram} icon="paper-plane" variant="secondary" loading={!telegramSdkReady} onPress={signInTelegram} />
             <Btn testID="welcome-start-button" title={t.start} variant="secondary" onPress={() => setMode("register")} />
             <Btn testID="welcome-login-button" title={t.login} variant="ghost" onPress={() => setMode("login")} />
           </View>
