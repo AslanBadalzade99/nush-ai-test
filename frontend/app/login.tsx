@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import * as AppleAuthentication from "expo-apple-authentication";
-import { useEffect, useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,14 +10,17 @@ import { useAuth } from "@/src/auth";
 import { Lang, setGuestLang, useI18n } from "@/src/i18n";
 import { NushMascot } from "@/src/mascot";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { storage } from "@/src/utils/storage";
 import { Btn, Chip, Field, Ionicons, toast } from "@/src/ui";
 
 export default function Login() {
   const { t, lang } = useI18n();
   const { login, register, googleLogin, telegramLogin, appleLogin } = useAuth();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const s = useS();
   const { colors } = useTheme();
+  const introRef = useRef<ScrollViewInstance>(null);
   const [mode, setMode] = useState<"welcome" | "login" | "register">("welcome");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,16 +28,24 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [telegramSdkReady, setTelegramSdkReady] = useState(Platform.OS !== "web");
-  const [welcomeSlide, setWelcomeSlide] = useState(0);
+  const [introLoaded, setIntroLoaded] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
+  const [introSlide, setIntroSlide] = useState(0);
 
   useEffect(() => {
+    let active = true;
+    void storage.getItem<boolean>("welcome_intro_seen", false).then((seen) => {
+      if (!active) return;
+      setShowIntro(!seen);
+      setIntroLoaded(true);
+    });
     if (Platform.OS === "ios") AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => setAppleAvailable(false));
-    if (Platform.OS !== "web") return;
+    if (Platform.OS !== "web") return () => { active = false; };
     const existing = (window as any).Telegram?.WebApp;
     if (existing) {
       existing.ready?.();
       setTelegramSdkReady(true);
-      return;
+      return () => { active = false; };
     }
     const script = document.createElement("script");
     script.src = "https://telegram.org/js/telegram-web-app.js";
@@ -45,7 +56,7 @@ export default function Login() {
     };
     script.onerror = () => setTelegramSdkReady(true);
     document.head.appendChild(script);
-    return () => script.remove();
+    return () => { active = false; script.remove(); };
   }, []);
 
   const signInTelegram = async () => {
@@ -97,7 +108,68 @@ export default function Login() {
     { icon: "book-outline", title: t.intro_diary, description: t.intro_diary_sub },
     { icon: "analytics-outline", title: t.intro_goals, description: t.intro_goals_sub },
   ] as const;
-  const activeSlide = introSlides[welcomeSlide];
+  const closeIntro = (continueToRegistration = false) => {
+    void storage.setItem("welcome_intro_seen", true);
+    setShowIntro(false);
+    setMode(continueToRegistration ? "register" : "welcome");
+  };
+  const goToIntroSlide = (index: number) => {
+    setIntroSlide(index);
+    introRef.current?.scrollTo({ x: width * index, animated: true });
+  };
+
+  if (!introLoaded)
+    return <View style={[s.root, s.loading]}><ActivityIndicator color={colors.brandPrimary} /></View>;
+
+  if (showIntro)
+    return (
+      <View style={s.root}>
+        <LinearGradient colors={[colors.brandTertiary, colors.surface]} locations={[0, 0.7]} style={s.introBackground} />
+        <View style={[s.introHeader, { paddingTop: insets.top + spacing.sm }]}>
+          {langs}
+          <Pressable testID="intro-close-button" accessibilityRole="button" accessibilityLabel={t.cancel} onPress={() => closeIntro()} style={s.closeButton}>
+            <Ionicons name="close" size={24} color={colors.onSurface} />
+          </Pressable>
+        </View>
+        <ScrollView
+          ref={introRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={(event) => setIntroSlide(Math.round(event.nativeEvent.contentOffset.x / width))}
+          style={s.introPager}
+        >
+          {introSlides.map((slide, index) => (
+            <View key={slide.title} testID={`intro-page-${index}`} style={[s.introPage, { width, paddingHorizontal: spacing.lg }]}>
+              <View style={s.slideVisual}>
+                <View style={[s.slideGlow, { backgroundColor: index === 0 ? colors.brandTertiary : index === 1 ? colors.brandSecondary : colors.info }]} />
+                <View style={[s.slideIconFrame, { borderColor: index === 2 ? colors.info : colors.brandPrimary }]}>
+                  <Ionicons name={slide.icon} size={76} color={index === 2 ? colors.info : colors.brandPrimary} />
+                </View>
+                <View style={[s.slideBadge, { backgroundColor: index === 2 ? colors.info : colors.brandPrimary }]}>
+                  <Ionicons name="sparkles-outline" size={16} color={colors.onBrandPrimary} />
+                  <Text style={[s.slideBadgeText, { color: colors.onBrandPrimary }]}>Nush AI</Text>
+                </View>
+              </View>
+              <Text style={s.slideTitle}>{slide.title}</Text>
+              <Text style={s.slideDescription}>{slide.description}</Text>
+            </View>
+          ))}
+        </ScrollView>
+        <View style={[s.introFooter, { paddingBottom: insets.bottom + spacing.md }]}>
+          <View style={s.pager} accessibilityRole="tablist">
+            {introSlides.map((slide, index) => (
+              <Pressable key={slide.title} testID={`intro-dot-${index}`} accessibilityRole="tab" accessibilityState={{ selected: introSlide === index }} accessibilityLabel={`${index + 1} / ${introSlides.length}`} onPress={() => goToIntroSlide(index)} style={[s.pagerDot, introSlide === index && s.pagerDotActive]} />
+            ))}
+          </View>
+          <Btn
+            testID="intro-next-button"
+            title={introSlide === introSlides.length - 1 ? t.start : t.next}
+            onPress={() => introSlide < introSlides.length - 1 ? goToIntroSlide(introSlide + 1) : closeIntro(true)}
+          />
+        </View>
+      </View>
+    );
 
   if (mode === "welcome")
     return (
@@ -108,24 +180,12 @@ export default function Login() {
           <View style={{ flex: 1, justifyContent: "center", gap: spacing.md, paddingVertical: spacing.xl }}>
             <View style={s.logo}><NushMascot size={58} /></View>
             <Text testID="brand-name" style={s.brand}>Nush AI</Text>
-            <View style={s.hero}>
-              <View style={s.heroGlow} />
-              <View style={s.heroIconWrap}>
-                <Ionicons name={activeSlide.icon} size={64} color={colors.brandPrimary} />
-              </View>
-              <View style={s.heroBadge}><Ionicons name="sparkles-outline" size={15} color={colors.onBrandPrimary} /><Text style={s.heroBadgeText}>Nush AI</Text></View>
-            </View>
-            <Text style={s.tagline}>{activeSlide.title}</Text>
-            <Text style={s.sub}>{activeSlide.description}</Text>
-            <View style={s.pager} accessibilityRole="tablist">
-              {introSlides.map((slide, index) => (
-                <Pressable key={slide.title} testID={`welcome-slide-${index}`} accessibilityRole="tab" accessibilityState={{ selected: welcomeSlide === index }} accessibilityLabel={`${index + 1} / ${introSlides.length}`} onPress={() => setWelcomeSlide(index)} style={[s.pagerDot, welcomeSlide === index && s.pagerDotActive]} />
-              ))}
-            </View>
+            <Text style={s.tagline}>{t.tagline}</Text>
+            <Text style={s.sub}>{t.welcome_sub}</Text>
           </View>
           <View style={{ gap: spacing.sm }}>
             <Btn testID="telegram-login-button" title={t.telegram} icon="paper-plane" variant="secondary" loading={!telegramSdkReady} onPress={signInTelegram} />
-            <Btn testID="welcome-start-button" title={welcomeSlide === introSlides.length - 1 ? t.start : t.next} variant="secondary" onPress={() => welcomeSlide < introSlides.length - 1 ? setWelcomeSlide(welcomeSlide + 1) : setMode("register")} />
+            <Btn testID="welcome-start-button" title={t.start} variant="secondary" onPress={() => setMode("register")} />
             <Btn testID="welcome-login-button" title={t.login} variant="ghost" onPress={() => setMode("login")} />
           </View>
         </ScrollView>
@@ -156,13 +216,22 @@ export default function Login() {
 
 const useS = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
+  loading: { alignItems: "center", justifyContent: "center" },
+  introBackground: { position: "absolute", inset: 0 },
+  introHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  closeButton: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
+  introPager: { flex: 1 },
+  introPage: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, paddingBottom: spacing.md },
+  slideVisual: { height: 248, width: "100%", alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
+  slideGlow: { position: "absolute", width: 210, height: 210, borderRadius: 105, opacity: 0.35 },
+  slideIconFrame: { width: 176, height: 176, borderRadius: 56, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSecondary, borderWidth: 1.5 },
+  slideBadge: { position: "absolute", right: "15%", bottom: 24, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 99 },
+  slideBadgeText: { fontSize: 13, fontWeight: "800" },
+  slideTitle: { maxWidth: 360, fontSize: 28, fontWeight: "900", color: c.onSurface, lineHeight: 34, textAlign: "center" },
+  slideDescription: { maxWidth: 360, fontSize: 16, color: c.onSurfaceTertiary, lineHeight: 24, textAlign: "center", paddingHorizontal: spacing.sm },
+  introFooter: { paddingHorizontal: spacing.lg, gap: spacing.md },
   logo: { width: 92, height: 92, borderRadius: 30, backgroundColor: c.surfaceSecondary, alignItems: "center", justifyContent: "center" },
   brand: { fontSize: 44, fontWeight: "900", color: c.onBrand, letterSpacing: -1.5 },
-  hero: { height: 190, alignItems: "center", justifyContent: "center", marginVertical: spacing.xs },
-  heroGlow: { position: "absolute", width: 176, height: 176, borderRadius: 88, backgroundColor: c.brandTertiary },
-  heroIconWrap: { width: 142, height: 142, borderRadius: 48, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
-  heroBadge: { position: "absolute", right: "18%", bottom: 15, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, backgroundColor: c.brandPrimary },
-  heroBadgeText: { color: c.onBrandPrimary, fontSize: 12, fontWeight: "800" },
   tagline: { fontSize: 24, fontWeight: "800", color: c.onSurface, lineHeight: 30, textAlign: "center" },
   sub: { fontSize: 16, color: c.onSurfaceTertiary, lineHeight: 23, textAlign: "center", minHeight: 48 },
   pager: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, marginTop: spacing.sm },
