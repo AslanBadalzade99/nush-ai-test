@@ -25,6 +25,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [telegramSdkReady, setTelegramSdkReady] = useState(Platform.OS !== "web");
+  const [welcomeSlide, setWelcomeSlide] = useState(0);
 
   useEffect(() => {
     if (Platform.OS === "ios") AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => setAppleAvailable(false));
@@ -91,6 +92,13 @@ export default function Login() {
     </View>
   );
 
+  const introSlides = [
+    { icon: "scan-outline", title: t.intro_scan, description: t.intro_scan_sub },
+    { icon: "book-outline", title: t.intro_diary, description: t.intro_diary_sub },
+    { icon: "analytics-outline", title: t.intro_goals, description: t.intro_goals_sub },
+  ] as const;
+  const activeSlide = introSlides[welcomeSlide];
+
   if (mode === "welcome")
     return (
       <View style={s.root}>
@@ -100,20 +108,24 @@ export default function Login() {
           <View style={{ flex: 1, justifyContent: "center", gap: spacing.md, paddingVertical: spacing.xl }}>
             <View style={s.logo}><NushMascot size={58} /></View>
             <Text testID="brand-name" style={s.brand}>Nush AI</Text>
-            <Text style={s.tagline}>{t.tagline}</Text>
-            <Text style={s.sub}>{t.welcome_sub}</Text>
-            <View style={s.features}>
-              {([["book-outline", t.intro_diary, t.intro_diary_sub], ["scan-outline", t.intro_scan, t.intro_scan_sub], ["analytics-outline", t.intro_goals, t.intro_goals_sub]] as const).map(([icon, title, description]) => (
-                <View key={title} style={s.featureRow}>
-                  <View style={s.featureIcon}><Ionicons name={icon} size={20} color={colors.brandPrimary} /></View>
-                  <View style={{ flex: 1, gap: 2 }}><Text style={s.featureTitle}>{title}</Text><Text style={s.featureDescription}>{description}</Text></View>
-                </View>
+            <View style={s.hero}>
+              <View style={s.heroGlow} />
+              <View style={s.heroIconWrap}>
+                <Ionicons name={activeSlide.icon} size={64} color={colors.brandPrimary} />
+              </View>
+              <View style={s.heroBadge}><Ionicons name="sparkles-outline" size={15} color={colors.onBrandPrimary} /><Text style={s.heroBadgeText}>Nush AI</Text></View>
+            </View>
+            <Text style={s.tagline}>{activeSlide.title}</Text>
+            <Text style={s.sub}>{activeSlide.description}</Text>
+            <View style={s.pager} accessibilityRole="tablist">
+              {introSlides.map((slide, index) => (
+                <Pressable key={slide.title} testID={`welcome-slide-${index}`} accessibilityRole="tab" accessibilityState={{ selected: welcomeSlide === index }} accessibilityLabel={`${index + 1} / ${introSlides.length}`} onPress={() => setWelcomeSlide(index)} style={[s.pagerDot, welcomeSlide === index && s.pagerDotActive]} />
               ))}
             </View>
           </View>
           <View style={{ gap: spacing.sm }}>
             <Btn testID="telegram-login-button" title={t.telegram} icon="paper-plane" variant="secondary" loading={!telegramSdkReady} onPress={signInTelegram} />
-            <Btn testID="welcome-start-button" title={t.start} variant="secondary" onPress={() => setMode("register")} />
+            <Btn testID="welcome-start-button" title={welcomeSlide === introSlides.length - 1 ? t.start : t.next} variant="secondary" onPress={() => welcomeSlide < introSlides.length - 1 ? setWelcomeSlide(welcomeSlide + 1) : setMode("register")} />
             <Btn testID="welcome-login-button" title={t.login} variant="ghost" onPress={() => setMode("login")} />
           </View>
         </ScrollView>
@@ -146,13 +158,16 @@ const useS = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   logo: { width: 92, height: 92, borderRadius: 30, backgroundColor: c.surfaceSecondary, alignItems: "center", justifyContent: "center" },
   brand: { fontSize: 44, fontWeight: "900", color: c.onBrand, letterSpacing: -1.5 },
-  tagline: { fontSize: 24, fontWeight: "800", color: c.onSurface, lineHeight: 30 },
-  sub: { fontSize: 16, color: c.onSurfaceTertiary, lineHeight: 23 },
-  features: { gap: spacing.md, marginTop: spacing.sm },
-  featureRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  featureIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: c.surfaceSecondary, alignItems: "center", justifyContent: "center" },
-  featureTitle: { fontSize: 14, fontWeight: "700", color: c.onSurface },
-  featureDescription: { fontSize: 12, color: c.onSurfaceTertiary, lineHeight: 17 },
+  hero: { height: 190, alignItems: "center", justifyContent: "center", marginVertical: spacing.xs },
+  heroGlow: { position: "absolute", width: 176, height: 176, borderRadius: 88, backgroundColor: c.brandTertiary },
+  heroIconWrap: { width: 142, height: 142, borderRadius: 48, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+  heroBadge: { position: "absolute", right: "18%", bottom: 15, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, backgroundColor: c.brandPrimary },
+  heroBadgeText: { color: c.onBrandPrimary, fontSize: 12, fontWeight: "800" },
+  tagline: { fontSize: 24, fontWeight: "800", color: c.onSurface, lineHeight: 30, textAlign: "center" },
+  sub: { fontSize: 16, color: c.onSurfaceTertiary, lineHeight: 23, textAlign: "center", minHeight: 48 },
+  pager: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, marginTop: spacing.sm },
+  pagerDot: { width: 8, height: 8, borderRadius: 99, backgroundColor: c.borderStrong },
+  pagerDotActive: { width: 24, backgroundColor: c.brandPrimary },
   title: { fontSize: 30, fontWeight: "800", color: c.onSurface },
   link: { color: c.brandPrimary, fontWeight: "700", fontSize: 15 },
   disclaimer: { fontSize: 12, color: c.muted, textAlign: "center" },
