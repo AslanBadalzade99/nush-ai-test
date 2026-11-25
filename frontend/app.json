@@ -5,6 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "frontend",
+    "icon": "./assets/nush-ai-avatar-v2.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
@@ -17,7 +18,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#000000"
+        "backgroundColor": "#0B1020",
+        "foregroundImage": "./assets/nush-ai-avatar-v2.png"
       },
       "package": "com.emergent.yemekai.ola3om",
       "permissions": [
@@ -26,7 +28,8 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/nush-ai-avatar-v2.png"
     },
     "plugins": [
       "expo-router",

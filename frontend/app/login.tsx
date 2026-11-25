@@ -1,14 +1,13 @@
 import { LinearGradient } from "expo-linear-gradient";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ImageStyle, type ScrollViewInstance } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { Lang, setGuestLang, useI18n } from "@/src/i18n";
-import { NushMascot } from "@/src/mascot";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 import { Btn, Chip, Field, Ionicons, toast } from "@/src/ui";
@@ -38,6 +37,10 @@ export default function Login() {
       if (!active) return;
       setShowIntro(!seen);
       setIntroLoaded(true);
+    }).catch(() => {
+      if (!active) return;
+      setShowIntro(true);
+      setIntroLoaded(true);
     });
     if (Platform.OS === "ios") AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => setAppleAvailable(false));
     if (Platform.OS !== "web") return () => { active = false; };
@@ -58,6 +61,12 @@ export default function Login() {
     document.head.appendChild(script);
     return () => { active = false; script.remove(); };
   }, []);
+
+  useEffect(() => {
+    if (!showIntro) return;
+    const frame = requestAnimationFrame(() => introRef.current?.scrollTo({ x: 0, animated: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [showIntro, width]);
 
   const signInTelegram = async () => {
     const miniApp = Platform.OS === "web" ? (window as any).Telegram?.WebApp : null;
@@ -113,9 +122,18 @@ export default function Login() {
     setShowIntro(false);
     setMode(continueToRegistration ? "register" : "welcome");
   };
+  const openIntro = () => {
+    setIntroSlide(0);
+    setShowIntro(true);
+  };
+  const updateIntroSlide = (offset: number) => {
+    const index = Math.max(0, Math.min(introSlides.length - 1, Math.round(offset / Math.max(width, 1))));
+    setIntroSlide((current) => current === index ? current : index);
+  };
   const goToIntroSlide = (index: number) => {
-    setIntroSlide(index);
-    introRef.current?.scrollTo({ x: width * index, animated: true });
+    const next = Math.max(0, Math.min(introSlides.length - 1, index));
+    setIntroSlide(next);
+    introRef.current?.scrollTo({ x: width * next, animated: true });
   };
 
   if (!introLoaded)
@@ -136,7 +154,10 @@ export default function Login() {
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(event) => setIntroSlide(Math.round(event.nativeEvent.contentOffset.x / width))}
+          scrollEventThrottle={16}
+          onScroll={(event) => updateIntroSlide(event.nativeEvent.contentOffset.x)}
+          onScrollEndDrag={(event) => updateIntroSlide(event.nativeEvent.contentOffset.x)}
+          onMomentumScrollEnd={(event) => updateIntroSlide(event.nativeEvent.contentOffset.x)}
           style={s.introPager}
         >
           {introSlides.map((slide, index) => (
@@ -178,12 +199,13 @@ export default function Login() {
         <ScrollView contentContainerStyle={{ flexGrow: 1, padding: spacing.lg, paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg }}>
           {langs}
           <View style={{ flex: 1, justifyContent: "center", gap: spacing.md, paddingVertical: spacing.xl }}>
-            <View style={s.logo}><NushMascot size={58} /></View>
+            <Image source={require("../assets/nush-ai-avatar-v2.png")} style={s.logo as ImageStyle} accessibilityLabel="Nush AI" />
             <Text testID="brand-name" style={s.brand}>Nush AI</Text>
             <Text style={s.tagline}>{t.tagline}</Text>
             <Text style={s.sub}>{t.welcome_sub}</Text>
           </View>
           <View style={{ gap: spacing.sm }}>
+            <Btn testID="welcome-intro-replay-button" title={t.intro_replay} icon="sparkles-outline" variant="ghost" onPress={openIntro} />
             <Btn testID="telegram-login-button" title={t.telegram} icon="paper-plane" variant="secondary" loading={!telegramSdkReady} onPress={signInTelegram} />
             <Btn testID="welcome-start-button" title={t.start} variant="secondary" onPress={() => setMode("register")} />
             <Btn testID="welcome-login-button" title={t.login} variant="ghost" onPress={() => setMode("login")} />
@@ -230,7 +252,7 @@ const useS = makeStyles((c) => ({
   slideTitle: { maxWidth: 360, fontSize: 28, fontWeight: "900", color: c.onSurface, lineHeight: 34, textAlign: "center" },
   slideDescription: { maxWidth: 360, fontSize: 16, color: c.onSurfaceTertiary, lineHeight: 24, textAlign: "center", paddingHorizontal: spacing.sm },
   introFooter: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  logo: { width: 92, height: 92, borderRadius: 30, backgroundColor: c.surfaceSecondary, alignItems: "center", justifyContent: "center" },
+  logo: { width: 92, height: 92, borderRadius: 30, backgroundColor: c.surfaceSecondary },
   brand: { fontSize: 44, fontWeight: "900", color: c.onBrand, letterSpacing: -1.5 },
   tagline: { fontSize: 24, fontWeight: "800", color: c.onSurface, lineHeight: 30, textAlign: "center" },
   sub: { fontSize: 16, color: c.onSurfaceTertiary, lineHeight: 23, textAlign: "center", minHeight: 48 },
