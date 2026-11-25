@@ -49,17 +49,19 @@ export default function Recipes() {
           <Ionicons name="add" size={18} color={colors.onBrandPrimary} /><Text style={s.heroButtonText}>{t.manual_entry}</Text>
         </Pressable>
       </LinearGradient>
-      <View style={{ paddingHorizontal: spacing.md }}>
+      <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.xs }}>
         <Field testID="recipe-search-input" placeholder={t.search_recipe} value={q} onChangeText={setQ} autoCorrect={false} />
       </View>
-      <ChipRow>
-        <Chip testID="recipe-tag-all" label={t.all} active={!tag} onPress={() => setTag("")} />
-        {TAGS.map((k) => <Chip key={k} testID={`recipe-tag-${k}`} label={tagLabel(k)} active={tag === k} onPress={() => setTag(k)} />)}
-      </ChipRow>
+      <View style={{ paddingVertical: spacing.sm }}>
+        <ChipRow>
+          <Chip testID="recipe-tag-all" label={t.all} active={!tag} onPress={() => setTag("")} />
+          {TAGS.map((k) => <Chip key={k} testID={`recipe-tag-${k}`} label={tagLabel(k)} active={tag === k} onPress={() => setTag(k)} />)}
+        </ChipRow>
+      </View>
       <FlatList
         data={list.data ?? []}
         keyExtractor={(r) => r.id}
-        contentContainerStyle={{ padding: spacing.md, paddingTop: spacing.sm, gap: spacing.sm, paddingBottom: insets.bottom + spacing.lg }}
+        contentContainerStyle={{ padding: spacing.md, paddingTop: spacing.md, gap: spacing.sm, paddingBottom: insets.bottom + spacing.lg }}
         ListEmptyComponent={list.isLoading ? <ActivityIndicator color={colors.brandPrimary} /> : list.isError ? (
           <View style={{ alignItems: "center", gap: spacing.sm }}>
             <Text testID="recipes-error" style={tx.muted}>{list.error instanceof ApiError && list.error.status === 0 ? t.network : list.error.message}</Text>

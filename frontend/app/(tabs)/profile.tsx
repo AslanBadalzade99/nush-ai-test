@@ -1,7 +1,9 @@
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import * as ImageManipulator from "expo-image-manipulator";
+import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { Platform, Pressable, Share, Text, View } from "react-native";
+import { ActivityIndicator, Image, Platform, Pressable, Share, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -28,6 +30,7 @@ export default function Profile() {
   const [edit, setEdit] = useState<any>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const [fb, setFb] = useState("");
+  const [savingPhoto, setSavingPhoto] = useState(false);
   const p = user?.profile ?? {};
 
   const setLang = async (l: Lang) => { await api("/language", { method: "PUT", body: { language: l } }); setUser({ ...user!, language: l }); refreshDiary(); if (await hasSavedReminders()) applyReminders(await loadReminders(), l).catch(() => {}); };
@@ -49,6 +52,21 @@ export default function Profile() {
     try { await api("/account", { method: "DELETE" }); await logout(); } catch { toast(t.error); }
   };
   const sendFb = async () => { if (fb.trim().length < 3) return; await api("/feedback", { body: { message: fb } }); setFb(""); toast(t.feedback_sent); };
+  const changePhoto = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return toast(t.photo_permission);
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      if (result.canceled || !result.assets[0]) return;
+      setSavingPhoto(true);
+      const image = await ImageManipulator.manipulateAsync(result.assets[0].uri, [{ resize: { width: 512, height: 512 } }], { compress: 0.68, format: ImageManipulator.SaveFormat.JPEG, base64: true });
+      if (!image.base64) throw new Error("Photo encoding failed");
+      const updated = await api<any>("/profile/avatar", { method: "PUT", body: { image_base64: image.base64 } });
+      setUser({ ...user!, ...updated });
+      toast(t.photo_saved);
+    } catch { toast(t.error); }
+    finally { setSavingPhoto(false); }
+  };
   const row = (icon: string, label: string, onPress: () => void, id: string) => (
     <Pressable testID={id} onPress={onPress} style={s.row}>
       <Ionicons name={icon as any} size={20} color={colors.brandPrimary} />
@@ -62,7 +80,13 @@ export default function Profile() {
       <Header title={t.profile} />
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.lg }}>
         <Card style={s.userCard}>
-          <View style={s.avatar}><Text style={s.avatarTxt}>{(p.name || "N")[0]}</Text></View>
+          <View style={{ alignItems: "center", gap: spacing.xs }}>
+            <View style={s.avatar}>{user?.picture ? <Image source={{ uri: user.picture }} style={{ width: 56, height: 56, borderRadius: 28 }} /> : <Text style={s.avatarTxt}>{(p.name || "N")[0]}</Text>}</View>
+            <Pressable testID="profile-change-photo" accessibilityRole="button" onPress={changePhoto} disabled={savingPhoto} style={s.photoButton}>
+              {savingPhoto ? <ActivityIndicator size="small" color={colors.brandPrimary} /> : <Ionicons name="camera-outline" size={16} color={colors.brandPrimary} />}
+              <Text style={[tx.muted, { color: colors.brandPrimary }]}>{savingPhoto ? t.saving_photo : t.change_photo}</Text>
+            </Pressable>
+          </View>
           <View style={{ flex: 1 }}>
             <Text testID="profile-name" style={tx.h2}>{p.name}</Text>
             <Text style={tx.muted}>{user?.email}</Text>
@@ -134,5 +158,6 @@ const useS = makeStyles((c) => ({
   userCard: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   avatarTxt: { fontSize: 24, fontWeight: "800", color: c.onBrandTertiary },
+  photoButton: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52, borderBottomWidth: 1, borderBottomColor: c.divider },
 }));

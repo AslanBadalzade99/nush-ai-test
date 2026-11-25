@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -51,7 +51,7 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
 
 export default function AddFood() {
   const { t, lang, foodName } = useI18n();
-  const { meal = "breakfast", date, manual: manualEntry } = useLocalSearchParams<{ meal: string; date: string; manual?: string }>();
+  const { meal = "breakfast", date, manual: manualEntry, mealId } = useLocalSearchParams<{ meal: string; date: string; manual?: string; mealId?: string }>();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const s = useS();
@@ -60,8 +60,19 @@ export default function AddFood() {
   const [cat, setCat] = useState("");
   const [sel, setSel] = useState<any>(null);
   const [creating, setCreating] = useState<any>(null);
-  const [manual, setManual] = useState(manualEntry === "1");
-  const [manualMeal, setManualMeal] = useState({ name: "", grams: "100", kcal: "", protein: "0", carbs: "0", fat: "0" });
+  const [manual, setManual] = useState(manualEntry === "1" || !!mealId);
+  const [manualMeal, setManualMeal] = useState({ name: "", ingredients: "", grams: "100", kcal: "", protein: "", carbs: "", fat: "" });
+  const [estimating, setEstimating] = useState(false);
+  const [estimateNote, setEstimateNote] = useState("");
+  const [estimateCurrent, setEstimateCurrent] = useState(false);
+  const [nutritionEstimate, setNutritionEstimate] = useState<any>(null);
+  const [savingMeal, setSavingMeal] = useState(false);
+  const mealEdit = useQuery({ queryKey: ["meal-edit", mealId], enabled: !!mealId, queryFn: () => api<any>(`/meals/${mealId}`) });
+  useEffect(() => {
+    if (!mealEdit.data) return;
+      setManualMeal({ name: mealEdit.data.name || "", ingredients: mealEdit.data.ingredients || "", grams: String(mealEdit.data.grams || 100), kcal: String(mealEdit.data.kcal ?? ""), protein: String(mealEdit.data.protein ?? 0), carbs: String(mealEdit.data.carbs ?? 0), fat: String(mealEdit.data.fat ?? 0) });
+    setManual(true);
+  }, [mealEdit.data]);
   const foods = useQuery({
     queryKey: ["foods", q, cat],
     queryFn: () => (cat === "favourites" ? api<any[]>("/favourites") : api<any[]>(`/foods?q=${encodeURIComponent(q)}&category=${cat}`)),
@@ -75,42 +86,80 @@ export default function AddFood() {
       setCreating(null); setSel(f); queryClient.invalidateQueries({ queryKey: ["foods"] });
     } catch { toast(t.error); }
   };
-  const saveManualMeal = async () => {
-    if (!manualMeal.name.trim() || !(+manualMeal.grams > 0) || !(+manualMeal.kcal >= 0)) return toast(t.error);
+  const requestMealEstimate = async () => {
+    if (!manualMeal.name.trim() || !(+manualMeal.grams > 0)) throw new Error("Missing dish details");
+    setEstimating(true);
     try {
-      await api("/meals", { body: { date: date || todayBaku(), meal_type: meal, source: "manual", name: manualMeal.name.trim(), grams: +manualMeal.grams, kcal: +manualMeal.kcal, protein: +manualMeal.protein || 0, carbs: +manualMeal.carbs || 0, fat: +manualMeal.fat || 0 } });
-      refreshDiary(); toast(t.added); router.back();
+      const result = await api<any>("/ai/estimate-meal", { body: { name: manualMeal.name.trim(), ingredients: manualMeal.ingredients.trim(), grams: +manualMeal.grams } });
+      setManualMeal((current) => ({ ...current, kcal: String(Math.round(result.kcal)), protein: String(Math.round(result.protein)), carbs: String(Math.round(result.carbs)), fat: String(Math.round(result.fat)) }));
+      setNutritionEstimate(result);
+      setEstimateNote(result.note || t.estimate_uncertain);
+      setEstimateCurrent(true);
+      return result;
+    } finally { setEstimating(false); }
+  };
+  const saveManualMeal = async () => {
+    if (!manualMeal.name.trim() || !(+manualMeal.grams > 0)) return toast(t.error);
+    if (mealId && (mealEdit.isLoading || mealEdit.isError || !mealEdit.data)) return toast(t.error);
+    setSavingMeal(true);
+    try {
+      let values = manualMeal;
+      let estimate = nutritionEstimate;
+      const hasNutrition = [manualMeal.kcal, manualMeal.protein, manualMeal.carbs, manualMeal.fat].some((v) => v.trim() && +v > 0);
+      if (!mealId && manualMeal.ingredients.trim() && !hasNutrition) {
+        try { estimate = await requestMealEstimate(); }
+        catch { setEstimateCurrent(false); toast(t.estimate_failed); return; }
+        values = { ...manualMeal, kcal: String(Math.round(estimate.kcal)), protein: String(Math.round(estimate.protein)), carbs: String(Math.round(estimate.carbs)), fat: String(Math.round(estimate.fat)) };
+      }
+      const existing = mealEdit.data;
+      const body = { date: date || todayBaku(), meal_type: meal, source: existing?.source || "manual", name: manualMeal.name.trim(),
+        name_az: existing?.name_az || estimate?.name_az || manualMeal.name.trim(), name_ru: existing?.name_ru || estimate?.name_ru || manualMeal.name.trim(), name_en: existing?.name_en || estimate?.name_en || manualMeal.name.trim(),
+        ingredients: manualMeal.ingredients.trim(), grams: +manualMeal.grams, kcal: +values.kcal || 0, protein: +values.protein || 0,
+        carbs: +values.carbs || 0, fat: +values.fat || 0, fibre: estimate?.fibre ?? existing?.fibre ?? 0, sugar: existing?.sugar || 0,
+        food_id: existing?.food_id || null, recipe_id: existing?.recipe_id || null, category: existing?.category || null };
+      if (mealId) await api(`/meals/${mealId}`, { method: "PUT", body });
+      else await api("/meals", { body });
+      refreshDiary(); toast(mealId ? t.saved : t.added); router.back();
     } catch { toast(t.error); }
+    finally { setSavingMeal(false); }
+  };
+  const estimateMeal = async () => {
+    try { await requestMealEstimate(); toast(t.estimate_ready); }
+    catch { setEstimateCurrent(false); toast(t.estimate_failed); }
   };
   const li = { az: 0, ru: 1, en: 2 }[lang];
 
   if (manual)
     return (
       <View style={s.root}>
-        <Header title={t.manual_entry} onBack={() => manualEntry === "1" ? router.back() : setManual(false)} />
+        <Header title={mealId ? t.edit_meal : t.manual_entry} onBack={() => manualEntry === "1" || mealId ? router.back() : setManual(false)} />
         <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: insets.bottom + spacing.lg }}>
           <LinearGradient colors={[colors.brandPrimary, colors.info]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.manualHero}>
             <View style={s.manualHeroIcon}><Ionicons name="restaurant-outline" size={24} color={colors.onBrandPrimary} /></View>
             <View style={{ flex: 1 }}>
-              <Text style={s.manualHeroTitle}>{t.manual_hero}</Text>
+              <Text style={s.manualHeroTitle}>{mealId ? t.edit_meal : t.manual_hero}</Text>
               <Text style={s.manualHeroSub}>{t.manual_hero_sub}</Text>
             </View>
           </LinearGradient>
           <Card style={s.manualCard}>
             <View style={s.manualSectionTitle}><View style={s.manualSectionIcon}><Ionicons name="create-outline" size={18} color={colors.brandPrimary} /></View><Text style={tx.h3}>{t.manual_dish_details}</Text></View>
-            <Field testID="manual-meal-name" label={t.food_name} value={manualMeal.name} onChangeText={(name) => setManualMeal({ ...manualMeal, name })} />
-            <Field testID="manual-meal-grams" label={t.portion} keyboardType="decimal-pad" value={manualMeal.grams} onChangeText={(grams) => setManualMeal({ ...manualMeal, grams })} />
+            <Field testID="manual-meal-name" label={t.food_name} value={manualMeal.name} onChangeText={(name) => { setManualMeal({ ...manualMeal, name }); setEstimateCurrent(false); setNutritionEstimate(null); }} />
+            <Field testID="manual-meal-ingredients" label={t.dish_ingredients} placeholder={t.dish_ingredients_hint} multiline value={manualMeal.ingredients} onChangeText={(ingredients) => { setManualMeal({ ...manualMeal, ingredients }); setEstimateCurrent(false); setNutritionEstimate(null); }} />
+            <Field testID="manual-meal-grams" label={t.portion} keyboardType="decimal-pad" value={manualMeal.grams} onChangeText={(grams) => { setManualMeal({ ...manualMeal, grams }); setEstimateCurrent(false); setNutritionEstimate(null); }} />
           </Card>
           <Card style={s.manualCard}>
             <View style={s.manualSectionTitle}><View style={s.manualSectionIcon}><Ionicons name="pie-chart-outline" size={18} color={colors.brandPrimary} /></View><Text style={tx.h3}>{t.manual_nutrition}</Text></View>
             <Text style={tx.muted}>{t.manual_nutrition_sub}</Text>
-            <Field testID="manual-meal-kcal" label={t.calories} keyboardType="decimal-pad" value={manualMeal.kcal} onChangeText={(kcal) => setManualMeal({ ...manualMeal, kcal })} />
+            <Btn testID="manual-meal-estimate" title={estimating ? t.estimating : t.estimate_nutrition} icon="sparkles-outline" variant="secondary" loading={estimating} disabled={estimating || !manualMeal.name.trim() || !(+manualMeal.grams > 0)} onPress={estimateMeal} />
+            <Text testID="manual-meal-estimate-status" style={[tx.muted, estimateCurrent && { color: colors.success }]}>{estimateCurrent ? `${t.estimated} · ${estimateNote} · ${t.estimate_uncertain}` : t.estimate_nutrition_hint}</Text>
+            <Field testID="manual-meal-kcal" label={t.calories} keyboardType="decimal-pad" value={manualMeal.kcal} onChangeText={(kcal) => { setManualMeal({ ...manualMeal, kcal }); setEstimateCurrent(false); }} />
             <View style={s.manualMacroRow}>
-              {(["protein", "carbs"] as const).map((key) => <View key={key} style={s.manualMacroCell}><Field testID={`manual-meal-${key}`} label={t[key]} keyboardType="decimal-pad" value={manualMeal[key]} onChangeText={(value) => setManualMeal({ ...manualMeal, [key]: value })} /></View>)}
+              {(["protein", "carbs"] as const).map((key) => <View key={key} style={s.manualMacroCell}><Field testID={`manual-meal-${key}`} label={t[key]} keyboardType="decimal-pad" value={manualMeal[key]} onChangeText={(value) => { setManualMeal({ ...manualMeal, [key]: value }); setEstimateCurrent(false); }} /></View>)}
             </View>
-            <Field testID="manual-meal-fat" label={t.fat} keyboardType="decimal-pad" value={manualMeal.fat} onChangeText={(fat) => setManualMeal({ ...manualMeal, fat })} />
+            <Field testID="manual-meal-fat" label={t.fat} keyboardType="decimal-pad" value={manualMeal.fat} onChangeText={(fat) => { setManualMeal({ ...manualMeal, fat }); setEstimateCurrent(false); }} />
           </Card>
-          <Btn testID="manual-meal-save" title={t.add_to_diary} icon="checkmark-circle-outline" disabled={!manualMeal.name.trim() || !(+manualMeal.grams > 0)} onPress={saveManualMeal} />
+          {mealId && mealEdit.isError ? <Text style={tx.muted}>{t.error}</Text> : null}
+          <Btn testID="manual-meal-save" title={mealId ? t.save : t.add_to_diary} icon="checkmark-circle-outline" loading={savingMeal || (!!mealId && mealEdit.isLoading)} disabled={!manualMeal.name.trim() || !(+manualMeal.grams > 0) || savingMeal || (!!mealId && (mealEdit.isLoading || mealEdit.isError || !mealEdit.data))} onPress={saveManualMeal} />
         </KeyboardAwareScrollView>
       </View>
     );
@@ -137,13 +186,15 @@ export default function AddFood() {
   return (
     <View style={s.root}>
       <Header title={`${t.add_meal} · ${(t as any)[meal]}`} onBack={() => router.back()} />
-      <View style={{ paddingHorizontal: spacing.md }}>
+      <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.xs }}>
         <Field testID="food-search-input" placeholder={t.search_food} value={q} onChangeText={setQ} autoCorrect={false} />
       </View>
-      <ChipRow>
-        <Chip testID="cat-all" label={t.all} active={!cat} onPress={() => setCat("")} />
-        {CATS.map((c) => <Chip key={c} testID={`cat-${c}`} label={c === "favourites" ? `♥ ${t.favourites}` : categoryLabel(c)} active={cat === c} onPress={() => setCat(c)} />)}
-      </ChipRow>
+      <View style={{ paddingVertical: spacing.sm }}>
+        <ChipRow>
+          <Chip testID="cat-all" label={t.all} active={!cat} onPress={() => setCat("")} />
+          {CATS.map((c) => <Chip key={c} testID={`cat-${c}`} label={c === "favourites" ? `♥ ${t.favourites}` : categoryLabel(c)} active={cat === c} onPress={() => setCat(c)} />)}
+        </ChipRow>
+      </View>
       <FlatList
         data={foods.data ?? []}
         keyExtractor={(f) => f.id}

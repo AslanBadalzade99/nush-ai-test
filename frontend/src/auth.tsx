@@ -13,6 +13,7 @@ export type User = {
   user_id: string;
   email: string;
   name: string;
+  picture?: string | null;
   role: string;
   language: "az" | "ru" | "en";
   profile: any | null;

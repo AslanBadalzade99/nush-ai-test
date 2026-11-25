@@ -85,7 +85,14 @@ export default function Diary() {
                   <Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text>
                   <Text style={tx.muted}>{Math.round(it.grams)} g · {Math.round(it.kcal)} {t.kcal} · P{Math.round(it.protein)} C{Math.round(it.carbs)} F{Math.round(it.fat)}</Text>
                 </View>
-                <Pressable testID={`diary-delete-${it.id}`} onPress={() => del(it.id)} hitSlop={8}><Ionicons name="trash-outline" size={20} color={colors.error} /></Pressable>
+                <View style={s.mealActions}>
+                  <Pressable testID={`diary-edit-${it.id}`} accessibilityRole="button" accessibilityLabel={t.edit_meal} onPress={() => router.push({ pathname: "/add-food", params: { mealId: it.id, date, meal: it.meal_type, manual: "1" } })} hitSlop={8} style={s.mealAction}>
+                    <Ionicons name="create-outline" size={19} color={colors.brandPrimary} />
+                  </Pressable>
+                  <Pressable testID={`diary-delete-${it.id}`} accessibilityRole="button" accessibilityLabel={t.delete} onPress={() => del(it.id)} hitSlop={8} style={s.mealAction}>
+                    <Ionicons name="trash-outline" size={19} color={colors.error} />
+                  </Pressable>
+                </View>
               </Card>
             ))}
           </View>
@@ -137,6 +144,8 @@ const useS = makeStyles((c) => ({
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   nav: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: 12 },
+  mealActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  mealAction: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceTertiary },
   empty: { alignItems: "center", gap: spacing.md },
   rings: { flexDirection: "row", justifyContent: "space-between", gap: spacing.xs },
   ringItem: { flex: 1, alignItems: "center", gap: 3 },

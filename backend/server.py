@@ -390,6 +390,20 @@ async def save_profile(body: ProfileIn, user: dict = Depends(current_user)):
     return public_user(u)
 
 
+class ProfileAvatarIn(BaseModel):
+    image_base64: str = Field(min_length=100, max_length=1_500_000)
+
+
+@api.put("/profile/avatar")
+async def save_profile_avatar(body: ProfileAvatarIn, user: dict = Depends(current_user)):
+    image = body.image_base64.split(",", 1)[-1]
+    if len(image) > 1_500_000:
+        raise HTTPException(413, "Profile photo is too large")
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"picture": f"data:image/jpeg;base64,{image}"}})
+    updated = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "password_hash": 0})
+    return public_user(updated)
+
+
 class TargetsIn(BaseModel):
     calories: int = Field(ge=1000, le=6000)
     protein_g: int = Field(ge=20, le=400)
@@ -531,6 +545,7 @@ class MealIn(BaseModel):
     name_az: str = ""
     name_ru: str = ""
     name_en: str = ""
+    ingredients: str = Field(default="", max_length=1000)
     grams: float = Field(gt=0, le=5000)
     kcal: float = Field(ge=0, le=10000)
     protein: float = Field(ge=0)
@@ -557,6 +572,14 @@ async def add_meal(body: MealIn, user: dict = Depends(current_user)):
     return doc
 
 
+@api.get("/meals/{meal_id}")
+async def get_meal(meal_id: str, user: dict = Depends(current_user)):
+    meal = await db.meals.find_one({"id": meal_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not meal:
+        raise HTTPException(404, "Meal not found")
+    return meal
+
+
 @api.put("/meals/{meal_id}")
 async def edit_meal(meal_id: str, body: MealIn, user: dict = Depends(current_user)):
     data = body.model_dump(exclude={"client_id"})
@@ -572,6 +595,52 @@ async def delete_meal(meal_id: str, user: dict = Depends(current_user)):
     if not r.deleted_count:
         raise HTTPException(404, "Meal not found")
     return {"ok": True}
+
+
+class MealEstimateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    ingredients: str = Field(default="", max_length=1000)
+    grams: float = Field(gt=0, le=5000)
+
+
+class MealNutritionEstimate(BaseModel):
+    name_az: str = Field(min_length=1, max_length=160)
+    name_ru: str = Field(min_length=1, max_length=160)
+    name_en: str = Field(min_length=1, max_length=160)
+    kcal: float = Field(ge=0, le=10000)
+    protein: float = Field(ge=0, le=500)
+    carbs: float = Field(ge=0, le=1000)
+    fat: float = Field(ge=0, le=500)
+    fibre: float = Field(default=0, ge=0, le=500)
+    confidence: float = Field(ge=0, le=1)
+    note: str = Field(default="", max_length=240)
+
+
+MEAL_ESTIMATE_PROMPT = """You estimate nutrition for a prepared meal using ingredient composition and standard nutrition references.
+Estimate the TOTAL values for the user's full portion weight, not per 100 g. If exact ingredient weights are given, use them. If they are missing, make a reasonable typical recipe estimate and lower confidence. Account for cooking oil, sauces and dairy when mentioned. Never claim the estimate is exact.
+Return ONLY JSON with keys: name_az, name_ru, name_en, kcal, protein, carbs, fat, fibre, confidence (0 to 1), note (short, in {lang}). Macros and calories refer to the complete {grams} g portion. Use natural localized food names in Azerbaijani Latin, Russian, and English."""
+
+
+@api.post("/ai/estimate-meal")
+async def ai_estimate_meal(body: MealEstimateIn, user: dict = Depends(current_user)):
+    date = today_baku()
+    used = await db.ai_estimates.count_documents({"user_id": user["user_id"], "date": date})
+    if used >= 20:
+        raise HTTPException(429, "Daily meal estimate limit reached")
+    lang = LANG_NAME.get(user.get("language", "az"), "Azerbaijani")
+    prompt = (f"Dish: {body.name.strip()}\n" f"Ingredients and preparation notes: {body.ingredients.strip() or 'not provided'}\n"
+              f"Portion weight: {body.grams:g} g\n" f"Response language for note: {lang}\n" + LANG_INSTRUCTIONS[lang])
+    try:
+        raw = await llm(MEAL_ESTIMATE_PROMPT.format(lang=lang, grams=f"{body.grams:g}"), prompt, f"meal_estimate_{new_id()}")
+        result = MealNutritionEstimate(**extract_json(raw)).model_dump()
+    except (ValidationError, ValueError, json.JSONDecodeError) as e:
+        logger.warning("meal estimate returned invalid data: %s", str(e)[:160])
+        raise HTTPException(503, "Could not estimate meal. Please try again")
+    except Exception:
+        logger.warning("meal estimate service unavailable")
+        raise HTTPException(503, "Meal estimate is temporarily unavailable")
+    await db.ai_estimates.insert_one({"user_id": user["user_id"], "date": date, "created_at": now().isoformat()})
+    return result
 
 
 @api.get("/diary")
