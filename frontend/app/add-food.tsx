@@ -106,7 +106,7 @@ export default function AddFood() {
       let values = manualMeal;
       let estimate = nutritionEstimate;
       const hasNutrition = [manualMeal.kcal, manualMeal.protein, manualMeal.carbs, manualMeal.fat].some((v) => v.trim() && +v > 0);
-      if (!mealId && manualMeal.ingredients.trim() && !hasNutrition) {
+      if (!mealId && !hasNutrition) {
         try { estimate = await requestMealEstimate(); }
         catch { setEstimateCurrent(false); toast(t.estimate_failed); return; }
         values = { ...manualMeal, kcal: String(Math.round(estimate.kcal)), protein: String(Math.round(estimate.protein)), carbs: String(Math.round(estimate.carbs)), fat: String(Math.round(estimate.fat)) };
