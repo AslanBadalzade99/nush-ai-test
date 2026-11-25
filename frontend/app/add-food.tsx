@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -50,7 +51,7 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
 
 export default function AddFood() {
   const { t, lang, foodName } = useI18n();
-  const { meal = "breakfast", date } = useLocalSearchParams<{ meal: string; date: string }>();
+  const { meal = "breakfast", date, manual: manualEntry } = useLocalSearchParams<{ meal: string; date: string; manual?: string }>();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const s = useS();
@@ -59,7 +60,7 @@ export default function AddFood() {
   const [cat, setCat] = useState("");
   const [sel, setSel] = useState<any>(null);
   const [creating, setCreating] = useState<any>(null);
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(manualEntry === "1");
   const [manualMeal, setManualMeal] = useState({ name: "", grams: "100", kcal: "", protein: "0", carbs: "0", fat: "0" });
   const foods = useQuery({
     queryKey: ["foods", q, cat],
@@ -86,15 +87,30 @@ export default function AddFood() {
   if (manual)
     return (
       <View style={s.root}>
-        <Header title={t.manual_entry} onBack={() => setManual(false)} />
+        <Header title={t.manual_entry} onBack={() => manualEntry === "1" ? router.back() : setManual(false)} />
         <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: insets.bottom + spacing.lg }}>
-          <Card style={{ gap: spacing.sm }}>
+          <LinearGradient colors={[colors.brandPrimary, colors.info]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.manualHero}>
+            <View style={s.manualHeroIcon}><Ionicons name="restaurant-outline" size={24} color={colors.onBrandPrimary} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.manualHeroTitle}>{t.manual_hero}</Text>
+              <Text style={s.manualHeroSub}>{t.manual_hero_sub}</Text>
+            </View>
+          </LinearGradient>
+          <Card style={s.manualCard}>
+            <View style={s.manualSectionTitle}><View style={s.manualSectionIcon}><Ionicons name="create-outline" size={18} color={colors.brandPrimary} /></View><Text style={tx.h3}>{t.manual_dish_details}</Text></View>
             <Field testID="manual-meal-name" label={t.food_name} value={manualMeal.name} onChangeText={(name) => setManualMeal({ ...manualMeal, name })} />
             <Field testID="manual-meal-grams" label={t.portion} keyboardType="decimal-pad" value={manualMeal.grams} onChangeText={(grams) => setManualMeal({ ...manualMeal, grams })} />
-            <Field testID="manual-meal-kcal" label={t.calories} keyboardType="decimal-pad" value={manualMeal.kcal} onChangeText={(kcal) => setManualMeal({ ...manualMeal, kcal })} />
-            {(["protein", "carbs", "fat"] as const).map((key) => <Field key={key} testID={`manual-meal-${key}`} label={t[key]} keyboardType="decimal-pad" value={manualMeal[key]} onChangeText={(value) => setManualMeal({ ...manualMeal, [key]: value })} />)}
-            <Btn testID="manual-meal-save" title={t.add_to_diary} disabled={!manualMeal.name.trim() || !(+manualMeal.grams > 0)} onPress={saveManualMeal} />
           </Card>
+          <Card style={s.manualCard}>
+            <View style={s.manualSectionTitle}><View style={s.manualSectionIcon}><Ionicons name="pie-chart-outline" size={18} color={colors.brandPrimary} /></View><Text style={tx.h3}>{t.manual_nutrition}</Text></View>
+            <Text style={tx.muted}>{t.manual_nutrition_sub}</Text>
+            <Field testID="manual-meal-kcal" label={t.calories} keyboardType="decimal-pad" value={manualMeal.kcal} onChangeText={(kcal) => setManualMeal({ ...manualMeal, kcal })} />
+            <View style={s.manualMacroRow}>
+              {(["protein", "carbs"] as const).map((key) => <View key={key} style={s.manualMacroCell}><Field testID={`manual-meal-${key}`} label={t[key]} keyboardType="decimal-pad" value={manualMeal[key]} onChangeText={(value) => setManualMeal({ ...manualMeal, [key]: value })} /></View>)}
+            </View>
+            <Field testID="manual-meal-fat" label={t.fat} keyboardType="decimal-pad" value={manualMeal.fat} onChangeText={(fat) => setManualMeal({ ...manualMeal, fat })} />
+          </Card>
+          <Btn testID="manual-meal-save" title={t.add_to_diary} icon="checkmark-circle-outline" disabled={!manualMeal.name.trim() || !(+manualMeal.grams > 0)} onPress={saveManualMeal} />
         </KeyboardAwareScrollView>
       </View>
     );
@@ -163,5 +179,14 @@ export default function AddFood() {
 
 const useS = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
+  manualHero: { borderRadius: 22, padding: spacing.md, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  manualHeroIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
+  manualHeroTitle: { color: c.onBrandPrimary, fontSize: 17, fontWeight: "900" },
+  manualHeroSub: { color: c.onBrandPrimary, opacity: 0.84, fontSize: 13, marginTop: 4 },
+  manualCard: { gap: spacing.md, borderRadius: 22, padding: spacing.md },
+  manualSectionTitle: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  manualSectionIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  manualMacroRow: { flexDirection: "row", gap: spacing.md },
+  manualMacroCell: { flex: 1 },
   item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: 12 },
 }));

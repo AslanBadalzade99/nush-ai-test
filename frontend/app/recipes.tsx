@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,7 +12,7 @@ import { queryClient } from "@/src/query-client";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 import { Btn, Card, Chip, ChipRow, Field, Header, Ionicons, toast, useText } from "@/src/ui";
 
-const TAGS = ["azerbaijani", "quick", "high_protein", "low_calorie", "budget", "healthy", "favourites"];
+const TAGS = ["azerbaijani", "international", "quick", "high_protein", "low_calorie", "budget", "healthy", "favourites"];
 
 export default function Recipes() {
   const { t, lang } = useI18n();
@@ -38,6 +39,16 @@ export default function Recipes() {
   return (
     <View style={s.root}>
       <Header title={t.recipe_library} onBack={() => router.back()} />
+      <LinearGradient colors={[colors.brandPrimary, colors.info]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+        <View style={s.heroIcon}><Ionicons name="restaurant-outline" size={24} color={colors.onBrandPrimary} /></View>
+        <View style={s.heroCopy}>
+          <Text style={s.heroTitle}>{t.recipe_hero}</Text>
+          <Text style={s.heroSubtitle}>{t.recipe_hero_sub}</Text>
+        </View>
+        <Pressable testID="recipes-add-custom" accessibilityRole="button" onPress={() => router.push({ pathname: "/add-food", params: { meal: defaultMealType(), date: selectedDate, manual: "1" } })} style={s.heroButton}>
+          <Ionicons name="add" size={18} color={colors.onBrandPrimary} /><Text style={s.heroButtonText}>{t.manual_entry}</Text>
+        </Pressable>
+      </LinearGradient>
       <View style={{ paddingHorizontal: spacing.md }}>
         <Field testID="recipe-search-input" placeholder={t.search_recipe} value={q} onChangeText={setQ} autoCorrect={false} />
       </View>
@@ -60,7 +71,10 @@ export default function Recipes() {
             <Pressable onPress={() => setOpen(open === r.id ? null : r.id)} style={s.top}>
               <View style={{ flex: 1 }}>
                 <Text style={tx.h3}>{r[`title_${lang}`]}</Text>
-                <Text style={tx.muted}>{r.prep_min} {t.minutes} · {Math.round(r.kcal)} {t.kcal} · P{r.protein} C{r.carbs} F{r.fat} · ~{r.cost_azn} ₼</Text>
+                <Text style={s.recipeMeta}>{r.prep_min} {t.minutes} · {Math.round(r.kcal)} {t.kcal} · ~{r.cost_azn} ₼</Text>
+                <View style={s.macroRow}>
+                  <Text style={s.macroP}>P {r.protein}g</Text><Text style={s.macroC}>C {r.carbs}g</Text><Text style={s.macroF}>F {r.fat}g</Text>
+                </View>
                 <Text style={[tx.muted, { color: colors.warning }]}>{t.estimated}</Text>
               </View>
               <Pressable testID={`recipe-fav-${r.id}`} hitSlop={10} onPress={() => fav(r.id)}>
@@ -86,5 +100,17 @@ export default function Recipes() {
 
 const useS = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
+  hero: { marginHorizontal: spacing.md, marginBottom: spacing.md, borderRadius: 22, padding: spacing.md, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  heroIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
+  heroCopy: { flex: 1 },
+  heroTitle: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "900" },
+  heroSubtitle: { color: c.onBrandPrimary, opacity: 0.82, fontSize: 12, marginTop: 3 },
+  heroButton: { minHeight: 40, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 3, paddingHorizontal: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.28)" },
+  heroButtonText: { color: c.onBrandPrimary, fontSize: 11, fontWeight: "800" },
   top: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  recipeMeta: { color: c.muted, fontSize: 12, marginTop: 4 },
+  macroRow: { flexDirection: "row", gap: spacing.sm, marginTop: 6 },
+  macroP: { color: c.onBrandTertiary, backgroundColor: c.brandTertiary, borderRadius: 10, overflow: "hidden", paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, fontWeight: "800" },
+  macroC: { color: c.onSurfaceSecondary, backgroundColor: c.surfaceTertiary, borderRadius: 10, overflow: "hidden", paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, fontWeight: "700" },
+  macroF: { color: c.onSurfaceSecondary, backgroundColor: c.surfaceTertiary, borderRadius: 10, overflow: "hidden", paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, fontWeight: "700" },
 }));

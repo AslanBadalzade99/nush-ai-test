@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
@@ -12,7 +13,7 @@ import { optimisticWater, refreshDiary, useDiary } from "@/src/data";
 import { useI18n } from "@/src/i18n";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
-import { Bar, Btn, Card, Chip, Field, Ionicons, Ring, toast, useText, Wrap } from "@/src/ui";
+import { Bar, Btn, Card, Field, Ionicons, Ring, toast, useText } from "@/src/ui";
 import { NushMascot } from "@/src/mascot";
 
 const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
@@ -256,14 +257,79 @@ export default function Home() {
       </Modal>
 
       <Modal visible={showActivity} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowActivity(false)}>
-        <View style={s.calendarModal}>
-          <View style={s.calendarHeader}><Text style={tx.h2}>{t.log_activity}</Text><Pressable testID="activity-close" onPress={() => setShowActivity(false)} style={s.modalClose}><Ionicons name="close" size={26} color={colors.onSurface} /></Pressable></View>
-          <View style={s.activityForm}>
-            <Wrap>{["walking", "running", "cycling", "swimming", "other"].map((kind) => <Chip key={kind} testID={`home-act-${kind}`} label={(t as any)[kind]} active={activityType === kind} onPress={() => { setActivityType(kind); if (!["walking", "running"].includes(kind)) setActivityStepsInput(""); if (!["cycling", "swimming"].includes(kind)) setActivityDistanceInput(""); }} />)}</Wrap>
-            <Field testID="home-activity-minutes" label={t.minutes} keyboardType="number-pad" value={activityMinutesInput} onChangeText={setActivityMinutesInput} />
-            {["walking", "running"].includes(activityType) ? <Field testID="home-activity-steps" label={t.steps} keyboardType="number-pad" value={activityStepsInput} onChangeText={setActivityStepsInput} /> : null}
-            {["cycling", "swimming"].includes(activityType) ? <Field testID="home-activity-distance" label={t.distance_km} keyboardType="decimal-pad" value={activityDistanceInput} onChangeText={setActivityDistanceInput} /> : null}
-            <Btn testID="home-activity-save" title={t.save} onPress={saveActivity} />
+        <View style={s.activityModal}>
+          <LinearGradient colors={[colors.brandPrimary, colors.info]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.activityHero, { paddingTop: insets.top + spacing.md }]}>
+            <View style={s.activityHeroIcon}><Ionicons name="pulse-outline" size={24} color={colors.onBrandPrimary} /></View>
+            <View style={s.activityHeroCopy}>
+              <Text style={s.activityEyebrow}>{t.activity_today}</Text>
+              <Text style={s.activityHeroTitle}>{t.log_activity}</Text>
+              <Text style={s.activityHeroDate}>{activityDateLabel}</Text>
+            </View>
+            <Pressable testID="activity-close" accessibilityRole="button" accessibilityLabel={t.cancel} onPress={() => setShowActivity(false)} style={s.activityClose}>
+              <Ionicons name="close" size={23} color={colors.onBrandPrimary} />
+            </Pressable>
+          </LinearGradient>
+
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={s.activityScroll}>
+            <View style={s.activitySectionHead}>
+              <Text style={tx.h3}>{t.activity_choose}</Text>
+              <Ionicons name="sparkles" size={20} color={colors.brandPrimary} />
+            </View>
+
+            <View style={s.activityChoices}>
+              {([
+                ["walking", "walk-outline"], ["running", "speedometer-outline"],
+                ["cycling", "bicycle-outline"], ["swimming", "water-outline"], ["other", "sparkles-outline"],
+              ] as const).map(([kind, icon]) => {
+                const selected = activityType === kind;
+                return (
+                  <Pressable
+                    key={kind}
+                    testID={`home-act-${kind}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      setActivityType(kind);
+                      if (!["walking", "running"].includes(kind)) setActivityStepsInput("");
+                      if (!["cycling", "swimming"].includes(kind)) setActivityDistanceInput("");
+                    }}
+                    style={({ pressed }) => [s.activityChoice, selected && s.activityChoiceSelected, pressed && { transform: [{ scale: 0.98 }] }]}
+                  >
+                    <View style={[s.activityChoiceIcon, selected && s.activityChoiceIconSelected]}>
+                      <Ionicons name={icon as any} size={21} color={selected ? colors.onBrandPrimary : colors.brandPrimary} />
+                    </View>
+                    <Text style={[s.activityChoiceLabel, selected && s.activityChoiceLabelSelected]}>{(t as any)[kind]}</Text>
+                    {selected ? <Ionicons name="checkmark-circle" size={18} color={colors.onBrandPrimary} /> : <View style={s.activityChoiceSpacer} />}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={s.activityDetailsCard}>
+              <View style={s.activityDetailsTitle}>
+                <View style={s.activityDetailsIcon}><Ionicons name="timer-outline" size={19} color={colors.brandPrimary} /></View>
+                <Text style={tx.h3}>{t.activity_details}</Text>
+              </View>
+              <View style={s.activityInputRow}>
+                <View style={s.activityInputCell}>
+                  <Field testID="home-activity-minutes" label={`${t.activity_duration} (${t.minutes})`} keyboardType="number-pad" value={activityMinutesInput} onChangeText={setActivityMinutesInput} />
+                </View>
+                {["walking", "running"].includes(activityType) ? (
+                  <View style={s.activityInputCell}>
+                    <Field testID="home-activity-steps" label={t.steps} keyboardType="number-pad" value={activityStepsInput} onChangeText={setActivityStepsInput} />
+                  </View>
+                ) : null}
+                {["cycling", "swimming"].includes(activityType) ? (
+                  <View style={s.activityInputCell}>
+                    <Field testID="home-activity-distance" label={t.distance_km} keyboardType="decimal-pad" value={activityDistanceInput} onChangeText={setActivityDistanceInput} />
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          </ScrollView>
+
+          <View style={[s.activityBottom, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+            <Btn testID="home-activity-save" title={t.save} icon="checkmark-circle-outline" onPress={saveActivity} />
           </View>
         </View>
       </Modal>
@@ -420,7 +486,30 @@ const useS = makeStyles((c) => ({
   continueBtn: { position: "absolute", bottom: spacing.lg, left: spacing.lg, right: spacing.lg, minHeight: 56, borderRadius: radius.pill, backgroundColor: c.onSurface, justifyContent: "center", alignItems: "center" },
   continueText: { color: c.surface, fontSize: 17, fontWeight: "800" },
   calendarModal: { flex: 1, backgroundColor: c.surface, padding: spacing.md, paddingTop: spacing.xl },
-  activityForm: { gap: spacing.md, paddingBottom: spacing.lg },
+  activityModal: { flex: 1, backgroundColor: c.surface },
+  activityHero: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: "hidden" },
+  activityHeroIcon: { width: 50, height: 50, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
+  activityHeroCopy: { flex: 1 },
+  activityEyebrow: { color: c.onBrandPrimary, opacity: 0.78, fontSize: 12, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.7 },
+  activityHeroTitle: { color: c.onBrandPrimary, fontSize: 22, fontWeight: "900", marginTop: 2 },
+  activityHeroDate: { color: c.onBrandPrimary, opacity: 0.8, fontSize: 12, marginTop: 4 },
+  activityClose: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.16)", borderWidth: 1, borderColor: "rgba(255,255,255,0.28)", alignItems: "center", justifyContent: "center" },
+  activityScroll: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl },
+  activitySectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  activityChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  activityChoice: { width: "47%", minHeight: 62, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, borderWidth: 1, borderColor: c.border, borderRadius: 18, backgroundColor: c.surfaceSecondary },
+  activityChoiceSelected: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
+  activityChoiceIcon: { width: 36, height: 36, borderRadius: 13, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  activityChoiceIconSelected: { backgroundColor: "rgba(255,255,255,0.18)" },
+  activityChoiceLabel: { flex: 1, color: c.onSurface, fontSize: 14, fontWeight: "700" },
+  activityChoiceLabelSelected: { color: c.onBrandPrimary },
+  activityChoiceSpacer: { width: 18 },
+  activityDetailsCard: { backgroundColor: c.surfaceSecondary, borderColor: c.border, borderWidth: 1, borderRadius: 22, padding: spacing.md, gap: spacing.md },
+  activityDetailsTitle: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  activityDetailsIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  activityInputRow: { flexDirection: "row", gap: spacing.md },
+  activityInputCell: { flex: 1 },
+  activityBottom: { paddingHorizontal: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: c.divider, backgroundColor: c.surface },
   calendarHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.lg },
   monthActions: { flexDirection: "row", alignItems: "center" },
   monthArrow: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
