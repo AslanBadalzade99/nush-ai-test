@@ -40,6 +40,7 @@ ADMIN_EMAIL = os.environ["ADMIN_EMAIL"]
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_WEB_APP_URL = os.environ.get("TELEGRAM_WEB_APP_URL", "https://nush-ai-test-miniapp.onrender.com/").strip()
+TELEGRAM_WEB_APP_RELEASE = "2026-11-25-recipes-weekly"
 TELEGRAM_WEBHOOK_URL = os.environ.get("TELEGRAM_WEBHOOK_URL", "https://nush-ai-api.onrender.com/api/telegram/webhook").strip()
 APPLE_CLIENT_ID = os.environ.get("APPLE_CLIENT_ID", "com.emergent.yemekai.ola3om")
 APPLE_JWKS = jwt.PyJWKClient("https://appleid.apple.com/auth/keys")
@@ -72,6 +73,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "activity_logs": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
     "weight_logs": [IndexModel([("user_id", ASCENDING), ("date", DESCENDING)], name="user_date")],
     "food_scans": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
+    "daily_checkins": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date", unique=True)],
     "meal_plans": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "shopping_lists": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "ai_messages": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_created")],
@@ -225,6 +227,11 @@ def telegram_webhook_secret() -> str:
     return hmac.new(TELEGRAM_BOT_TOKEN.encode(), b"Nush AI Telegram webhook", hashlib.sha256).hexdigest()
 
 
+def telegram_web_app_url() -> str:
+    separator = "&" if "?" in TELEGRAM_WEB_APP_URL else "?"
+    return f"{TELEGRAM_WEB_APP_URL}{separator}release={TELEGRAM_WEB_APP_RELEASE}"
+
+
 @api.post("/telegram/webhook", include_in_schema=False)
 async def telegram_webhook(request: Request):
     secret = telegram_webhook_secret()
@@ -250,7 +257,7 @@ async def telegram_webhook(request: Request):
                 "text": "Welcome to Nush AI. Tap below to open the app.",
                 "reply_markup": {
                     "inline_keyboard": [[
-                        {"text": "Open Nush AI", "web_app": {"url": TELEGRAM_WEB_APP_URL}}
+                        {"text": "Open Nush AI", "web_app": {"url": telegram_web_app_url()}}
                     ]]
                 },
             },
@@ -712,6 +719,8 @@ async def activity_streak(user: dict = Depends(current_user)):
     for collection in sources:
         rows = await collection.find({"user_id": uid}, {"_id": 0, "date": 1}).to_list(400)
         dates.update(row["date"] for row in rows if row.get("date"))
+    checkins = await db.daily_checkins.find({"user_id": uid}, {"_id": 0, "date": 1}).to_list(400)
+    dates.update(row["date"] for row in checkins if row.get("date"))
     today = datetime.strptime(today_baku(), "%Y-%m-%d")
     current = 0
     cursor = today
@@ -728,6 +737,48 @@ async def activity_streak(user: dict = Depends(current_user)):
             run = 0
     recent = [(today - timedelta(days=i)).strftime("%Y-%m-%d") in dates for i in range(6, -1, -1)]
     return {"current": current, "longest": longest, "recent": recent}
+
+
+@api.post("/checkin")
+async def daily_checkin(user: dict = Depends(current_user)):
+    date = today_baku()
+    await db.daily_checkins.update_one({"user_id": user["user_id"], "date": date},
+                                      {"$setOnInsert": {"user_id": user["user_id"], "date": date}}, upsert=True)
+    return {"date": date, "ok": True}
+
+
+@api.get("/weekly-report")
+async def weekly_report(user: dict = Depends(current_user)):
+    uid = user["user_id"]
+    end = datetime.strptime(today_baku(), "%Y-%m-%d")
+    start = end - timedelta(days=end.weekday())
+    previous_start, previous_end = start - timedelta(days=7), end - timedelta(days=7)
+    current_dates = [(start + timedelta(days=i)).strftime("%Y-%m-%d") for i in range((end - start).days + 1)]
+    previous_dates = [(previous_start + timedelta(days=i)).strftime("%Y-%m-%d") for i in range((previous_end - previous_start).days + 1)]
+
+    async def summarize(days: list[str]):
+        meals = await db.meals.find({"user_id": uid, "date": {"$in": days}}, {"_id": 0, "date": 1, "kcal": 1, "protein": 1}).to_list(5000)
+        water = await db.water_logs.find({"user_id": uid, "date": {"$in": days}}, {"_id": 0, "date": 1, "ml": 1}).to_list(5000)
+        activity = await db.activity_logs.find({"user_id": uid, "date": {"$in": days}}, {"_id": 0, "date": 1, "steps": 1, "minutes": 1, "kcal_estimate": 1, "distance_km": 1}).to_list(5000)
+        meal_days = {m["date"] for m in meals}
+        return {"days": len(days), "meal_days": len(meal_days), "kcal": round(sum(m.get("kcal", 0) for m in meals)),
+                "protein": round(sum(m.get("protein", 0) for m in meals)),
+                "water_ml": round(sum(w.get("ml", 0) for w in water)),
+                "steps": sum(a.get("steps", 0) for a in activity), "activity_minutes": sum(a.get("minutes", 0) for a in activity),
+                "activity_kcal": round(sum(a.get("kcal_estimate", 0) for a in activity)),
+                "distance_km": round(sum(a.get("distance_km", 0) for a in activity), 1),
+                "active_days": len({a["date"] for a in activity}), "active_sessions": len(activity)}
+
+    current_summary, previous_summary = await summarize(current_dates), await summarize(previous_dates)
+    latest_weight = await db.weight_logs.find_one({"user_id": uid}, {"_id": 0, "weight_kg": 1, "date": 1}, sort=[("date", -1)])
+    elapsed = len(current_dates)
+    current_summary["steps_avg"] = round(current_summary["steps"] / elapsed)
+    previous_summary["steps_avg"] = round(previous_summary["steps"] / elapsed)
+    current_summary["kcal_avg"] = round(current_summary["kcal"] / max(current_summary["meal_days"], 1))
+    previous_summary["kcal_avg"] = round(previous_summary["kcal"] / max(previous_summary["meal_days"], 1))
+    return {"start": current_dates[0], "end": current_dates[-1], "previous_start": previous_dates[0],
+            "previous_end": previous_dates[-1], "elapsed": elapsed, "current": current_summary,
+            "previous": previous_summary, "weight": latest_weight}
 
 
 @api.get("/calendar")
@@ -1233,7 +1284,7 @@ async def toggle_item(list_id: str, item_id: str, user: dict = Depends(current_u
 
 
 # ---------------- Account / privacy ----------------
-USER_COLLECTIONS = ["referrals", "feedback_reports", "meals", "water_logs", "activity_logs", "weight_logs", "food_scans", "meal_plans", "shopping_lists", "ai_messages", "favourites", "user_sessions"]
+USER_COLLECTIONS = ["referrals", "feedback_reports", "meals", "water_logs", "activity_logs", "weight_logs", "food_scans", "daily_checkins", "meal_plans", "shopping_lists", "ai_messages", "favourites", "user_sessions"]
 
 
 @api.get("/account/export")
@@ -1366,13 +1417,31 @@ async def site_foods():
 
 # ---------------- Recipes ----------------
 @api.get("/recipes")
-async def list_recipes(q: str = "", tag: str = "", user: dict = Depends(current_user)):
+async def list_recipes(q: str = "", tag: str = "", category: str = "", meal_type: str = "", cuisine: str = "", min_kcal: int = 0, max_kcal: int = 0, nutrients: str = "", user: dict = Depends(current_user)):
     flt: dict = {"published": True}
     if tag == "favourites":
         ids = [f["food_id"] async for f in db.favourites.find({"user_id": user["user_id"], "food_id": {"$regex": "^rcp_"}})]
         flt["id"] = {"$in": ids}
     elif tag:
         flt["tags"] = tag
+    for value in (category if category != "ordinary" else "", meal_type, cuisine, *[x for x in tag.split(",") if x and x != "favourites"]):
+        if value:
+            flt.setdefault("tags", {"$all": []})
+            if isinstance(flt["tags"], dict):
+                flt["tags"].setdefault("$all", []).append(value)
+            elif flt["tags"] != value:
+                flt["tags"] = {"$all": [flt["tags"], value]}
+    if min_kcal:
+        flt["kcal"] = {"$gte": min_kcal}
+    if max_kcal:
+        flt.setdefault("kcal", {})["$lte"] = max_kcal
+    nutrient_tags = [x for x in nutrients.split(",") if x]
+    if nutrient_tags:
+        existing = flt.setdefault("tags", {"$all": []})
+        if isinstance(existing, dict):
+            existing.setdefault("$all", []).extend(nutrient_tags)
+        else:
+            flt["tags"] = {"$all": [existing, *nutrient_tags]}
     if q.strip():
         rx = {"$regex": re.escape(q.strip()), "$options": "i"}
         flt["$or"] = [{"title_az": rx}, {"title_ru": rx}, {"title_en": rx}]
@@ -1607,6 +1676,12 @@ async def register_telegram_webhook() -> None:
         return
     try:
         async with httpx.AsyncClient(timeout=10) as telegram:
+            menu_response = await telegram.post(
+                f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setChatMenuButton",
+                json={"menu_button": {"type": "web_app", "text": "Open Nush AI", "web_app": {"url": telegram_web_app_url()}}},
+            )
+            if not menu_response.is_success or not menu_response.json().get("ok"):
+                logger.warning("Telegram menu button update failed (HTTP %s)", menu_response.status_code)
             response = await telegram.post(
                 f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setWebhook",
                 json={

@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
@@ -26,6 +27,7 @@ export default function Diary() {
   const [date, setDate] = useState(params.date || todayBaku());
   useEffect(() => { if (params.date) setDate(params.date); }, [params.date]);
   const { data } = useDiary(date, lang);
+  const report = useQuery({ queryKey: ["weekly-report"], queryFn: () => api<any>("/weekly-report") });
   const [water, setWater] = useState("");
   const [act, setAct] = useState("walking");
   const [mins, setMins] = useState("");
@@ -121,6 +123,26 @@ export default function Diary() {
           </View>) : <View style={s.activityEmpty}><NushMascot size={46} /><Text style={[tx.muted, { flex: 1 }]}>{t.no_activity_today}</Text></View>}
           <Btn testID="diary-add-activity" title={t.log_activity} icon="add" variant="secondary" onPress={() => setShowActivity(true)} />
         </Card>
+        {date === todayBaku() ? <Card testID="diary-weekly-report" style={{ gap: spacing.md }}>
+          <View style={s.weeklyHeading}><Text style={tx.h3}>{lang === "ru" ? "Кольца прогресса" : lang === "az" ? "İrəliləyiş halqaları" : "Progress rings"}</Text><Text style={tx.muted}>{report.data ? `${report.data.start.slice(5)}–${report.data.end.slice(5)}` : ""}</Text></View>
+          <View style={s.weeklyRingsRow}>
+            <View style={s.nestedRings}>
+              <Ring size={184} stroke={13} progress={(report.data?.current?.steps_avg ?? 0) / 10000} color={colors.fat} track={colors.surfaceTertiary} />
+              <View style={s.ringMiddle}><Ring size={138} stroke={12} progress={(report.data?.current?.active_sessions ?? 0) / 3} color={colors.info} track={colors.surfaceTertiary} /></View>
+              <View style={s.ringInner}><Ring size={92} stroke={11} progress={(report.data?.current?.meal_days ?? 0) / Math.max(1, report.data?.elapsed ?? 1)} color={colors.brandSecondary} track={colors.surfaceTertiary} /></View>
+            </View>
+            <View style={s.weeklyMetrics}>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.fat }}>●</Text>  {lang === "ru" ? "Шаги" : lang === "az" ? "Addımlar" : "Steps"}</Text><Text style={s.metricValue}>{(report.data?.current?.steps_avg ?? 0).toLocaleString(lang)} <Text style={s.metricSmall}>{lang === "ru" ? "в день" : lang === "az" ? "gündə" : "per day"}</Text></Text></View>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.info }}>●</Text>  {lang === "ru" ? "Активность" : lang === "az" ? "Fəallıq" : "Activity"}</Text><Text style={s.metricValue}>{report.data?.current?.active_sessions ?? 0}<Text style={s.metricSmall}> / 3 {lang === "ru" ? "занятий" : lang === "az" ? "məşq" : "sessions"}</Text></Text></View>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.brandSecondary }}>●</Text>  {lang === "ru" ? "Питание" : lang === "az" ? "Qidalanma" : "Nutrition"}</Text><Text style={s.metricValue}>{report.data?.current?.meal_days ?? 0}<Text style={s.metricSmall}> / {report.data?.elapsed ?? 0} {lang === "ru" ? "дней внесено" : lang === "az" ? "gün qeyd olunub" : "days logged"}</Text></Text></View>
+            </View>
+          </View>
+          <View style={s.reportFooter} />
+          <Pressable testID="diary-read-weekly-report" accessibilityRole="button" onPress={() => router.push("/weekly-report")} style={s.reportLink}>
+            <Text style={[tx.body, { fontWeight: "700" }]}>{lang === "ru" ? "Разбор недели" : lang === "az" ? "Həftəlik icmal" : "Weekly review"} · {report.data ? 3 : 0} {lang === "ru" ? "вывода" : lang === "az" ? "nəticə" : "insights"}</Text>
+            <Text style={[tx.body, { color: colors.info }]}>{lang === "ru" ? "Читать" : lang === "az" ? "Oxu" : "Read"}  ›</Text>
+          </Pressable>
+        </Card> : null}
       </KeyboardAwareScrollView>
       <Modal visible={showActivity} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowActivity(false)}>
         <View style={s.activityModal}>
@@ -153,5 +175,9 @@ const useS = makeStyles((c) => ({
   ringLabel: { color: c.muted, fontSize: 10, fontWeight: "700", textAlign: "center", minHeight: 28 },
   activityRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.xs },
   activityEmpty: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  weeklyHeading: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, weeklyRingsRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  nestedRings: { width: 184, height: 184, justifyContent: "center", alignItems: "center" }, ringMiddle: { position: "absolute" }, ringInner: { position: "absolute" },
+  weeklyMetrics: { flex: 1, gap: spacing.md }, metricLabel: { color: c.muted, fontSize: 12, fontWeight: "700" }, metricValue: { color: c.onSurface, fontSize: 18, fontWeight: "900", marginTop: 3 }, metricSmall: { color: c.muted, fontSize: 11, fontWeight: "600" },
+  reportFooter: { height: 1, backgroundColor: c.border }, reportLink: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   activityModal: { flex: 1, backgroundColor: c.surface },
 }));

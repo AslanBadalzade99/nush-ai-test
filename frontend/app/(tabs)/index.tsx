@@ -95,6 +95,9 @@ export default function Home() {
     flame.value = withRepeat(withSequence(withTiming(1.08, { duration: 450 }), withTiming(0.94, { duration: 450 })), -1, true);
   }, [flame]);
   useEffect(() => {
+    void api("/checkin", { method: "POST" }).then(() => streak.refetch()).catch(() => undefined);
+  }, []);
+  useEffect(() => {
     const count = streak.data?.current ?? 0;
     if (!count || vibrated.current === count) return;
     vibrated.current = count;
@@ -230,6 +233,13 @@ export default function Home() {
           <View style={s.modalFlameWrap}><Animated.Text style={[s.bigFlame, flameStyle]}>🔥</Animated.Text><Text style={s.modalNumber}>{streakCount}</Text></View>
           <Text style={s.modalTitle}>{streakCount} {streakDays}</Text>
           <Text style={s.modalSub}>{t.streak}. {t.streak_next} {nextStreakDay}</Text>
+          <View style={s.streakWeek}>
+            {(streak.data?.recent ?? Array(7).fill(false)).map((visited, i) => {
+              const d = shiftDate(todayKey, i - 6);
+              const weekday = new Date(`${d}T12:00:00Z`).toLocaleDateString(lang, { weekday: "short", timeZone: "UTC" });
+              return <View key={d} style={s.streakWeekDay}><Text style={s.streakWeekLabel}>{weekday}</Text><View style={[s.streakWeekDot, visited && { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary }]}>{visited ? <Ionicons name="checkmark" size={13} color={colors.onBrandPrimary} /> : null}</View><Text style={s.streakWeekNum}>{Number(d.slice(-2))}</Text></View>;
+            })}
+          </View>
           <Pressable onPress={() => setShowStreak(false)} style={s.continueBtn}><Text style={s.continueText}>Continue</Text></Pressable>
         </View></View>
       </Modal>
@@ -477,6 +487,9 @@ const useS = makeStyles((c) => ({
   libraryText: { color: c.surface, fontSize: 13, fontWeight: "800" },
   modalBackdrop: { flex: 1, backgroundColor: "#000000AA", justifyContent: "center", padding: spacing.md },
   streakModal: { backgroundColor: c.surfaceSecondary, borderRadius: radius.lg, padding: spacing.lg, alignItems: "center", minHeight: 430, justifyContent: "center" },
+  streakWeek: { width: "100%", flexDirection: "row", justifyContent: "space-between", marginTop: spacing.lg, marginBottom: spacing.md },
+  streakWeekDay: { alignItems: "center", gap: 5 }, streakWeekLabel: { color: c.muted, fontSize: 11, textTransform: "capitalize" },
+  streakWeekDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" }, streakWeekNum: { color: c.onSurface, fontSize: 11 },
   modalClose: { position: "absolute", right: spacing.md, top: spacing.md, padding: spacing.sm },
   modalFlameWrap: { width: 150, height: 144, alignItems: "center", justifyContent: "center" },
   bigFlame: { fontSize: 118 },

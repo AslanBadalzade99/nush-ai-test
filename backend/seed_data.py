@@ -233,8 +233,43 @@ _R = [
      "Toyuğu əvvəlcədən bişirib dilimləyin. Çörəyə avokado əzib toyuq və pomidor əlavə edin.", "Приготовьте и нарежьте курицу. Намажьте хлеб авокадо, добавьте курицу и помидор.", "Cook and slice chicken. Mash avocado onto bread and add chicken and tomato."),
 ]
 
+def recipe_tags(r):
+    tags = list(r[4])
+    text = " ".join([r[0], r[1], r[2], r[3], *(part for ingredient in r[11] for part in ingredient[:3])]).lower()
+    meat = any(word in text for word in ("chicken", "turkey", "beef", "meat", "toyuq", "hinduşka", "mal əti", "ət ", "мяс", "куриц", "индейк"))
+    fish = any(word in text for word in ("salmon", "shrimp", "fish", "tuna", "cod", "somon", "karides", "balıq", "ton balığı", "рыб", "лосос", "кревет", "тунец"))
+    if "vegan" in tags:
+        tags.append("vegetarian")
+    elif not meat and not fish:
+        tags.append("vegetarian")
+    elif fish and not meat:
+        tags.append("pescatarian")
+    if "breakfast" not in tags and "lunch" not in tags:
+        tags.append("dinner")
+    elif "lunch" not in tags and "breakfast" not in tags:
+        tags.append("lunch")
+    for cuisine, cues in {
+        "italian": ("pasta", "tomato pasta"), "french": ("french",), "spanish": ("spanish", "paella"),
+        "georgian": ("georgian",), "japanese": ("japanese", "soba", "miso"), "greek": ("greek", "yunan"),
+        "azerbaijani": ("azerbaijani", "azerbaijan", "azerbaycan", "azərbaycan"),
+    }.items():
+        if any(cue in text for cue in cues):
+            tags.append(cuisine)
+    if any(word in text for word in ("broccoli", "spinach", "vegetable", "tomato", "carrot", "lettuce", "ისპანახ", "brokkoli", "pomidor", "kök", "ispanaq", "tərəvəz")):
+        tags.append("vegetables")
+    if "yogurt" in text or "milk" in text or "cheese" in text or "yoqurt" in text or "süd" in text or "сыр" in text:
+        tags.append("dairy")
+    if r[6] <= 400:
+        tags.append("low_calorie")
+    if r[9] <= 10:
+        tags.append("low_fat")
+    if r[8] <= 30:
+        tags.append("low_carb")
+    return list(dict.fromkeys(tags + ([] if "azerbaijani" in tags else ["international"])))
+
+
 RECIPES = [
-    {"id": r[0], "title_az": r[1], "title_ru": r[2], "title_en": r[3], "tags": (r[4] if "azerbaijani" in r[4] else [*r[4], "international"]), "prep_min": r[5], "kcal": r[6], "protein": r[7],
+    {"id": r[0], "title_az": r[1], "title_ru": r[2], "title_en": r[3], "tags": recipe_tags(r), "prep_min": r[5], "kcal": r[6], "protein": r[7],
      "carbs": r[8], "fat": r[9], "cost_azn": r[10], "servings": 1,
      "ingredients": [{"name_az": i[0], "name_ru": i[1], "name_en": i[2], "qty": i[3]} for i in r[11]],
      "steps_az": r[12], "steps_ru": r[13], "steps_en": r[14], "verified": False}
