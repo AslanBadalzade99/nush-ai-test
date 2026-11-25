@@ -246,7 +246,11 @@ async def telegram_webhook(request: Request):
             json={
                 "chat_id": chat["id"],
                 "text": "Welcome to Nush AI. Tap below to open the app.",
-                "reply_markup": {"inline_keyboard": [[{"text": "Open Nush AI", "web_app": {"url": TELEGRAM_WEB_APP_URL}}]},]},
+                "reply_markup": {
+                    "inline_keyboard": [[
+                        {"text": "Open Nush AI", "web_app": {"url": TELEGRAM_WEB_APP_URL}}
+                    ]]
+                },
             },
         )
     if not response.is_success or not response.json().get("ok"):
