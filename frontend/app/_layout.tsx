@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -11,6 +12,7 @@ import { queryClient } from "@/src/query-client";
 import { initializeRevenueCat, SubscriptionProvider } from "@/src/revenuecat";
 import { useTheme } from "@/src/theme";
 import { ToastHost } from "@/src/ui";
+import { hasSeenWelcomeIntro, WelcomeIntro } from "@/src/components/welcome-intro";
 
 LogBox.ignoreAllLogs(true);
 
@@ -23,6 +25,25 @@ try {
 function Gate() {
   const { user } = useAuth();
   const { colors, scheme } = useTheme();
+  const [introState, setIntroState] = useState<"loading" | "show" | "done">("loading");
+
+  useEffect(() => {
+    let active = true;
+    void hasSeenWelcomeIntro().then((seen) => {
+      if (active) setIntroState(seen ? "done" : "show");
+    }).catch(() => {
+      if (active) setIntroState("show");
+    });
+    return () => { active = false; };
+  }, []);
+
+  if (introState === "loading")
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface }}>
+        <ActivityIndicator color={colors.brandPrimary} />
+      </View>
+    );
+  if (introState === "show") return <WelcomeIntro onDone={() => setIntroState("done")} />;
   if (user === undefined)
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface }}>
