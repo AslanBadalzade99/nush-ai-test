@@ -38,7 +38,9 @@ JWT_SECRET = os.environ["JWT_SECRET"]
 NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "")
 ADMIN_EMAIL = os.environ["ADMIN_EMAIL"]
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
-TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_WEB_APP_URL = os.environ.get("TELEGRAM_WEB_APP_URL", "https://nush-ai-test-miniapp.onrender.com/").strip()
+TELEGRAM_WEBHOOK_URL = os.environ.get("TELEGRAM_WEBHOOK_URL", "https://nush-ai-api.onrender.com/api/telegram/webhook").strip()
 APPLE_CLIENT_ID = os.environ.get("APPLE_CLIENT_ID", "com.emergent.yemekai.ola3om")
 APPLE_JWKS = jwt.PyJWKClient("https://appleid.apple.com/auth/keys")
 NVIDIA_CHAT_MODEL = os.environ.get("NVIDIA_CHAT_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
@@ -215,6 +217,41 @@ async def google_session(body: SessionIn):
     await db.user_sessions.insert_one({"session_token": data["session_token"], "user_id": u["user_id"],
                                        "expires_at": now() + timedelta(days=7), "created_at": now()})
     return {"session_token": data["session_token"], "user": public_user(u)}
+
+
+def telegram_webhook_secret() -> str:
+    return hmac.new(TELEGRAM_BOT_TOKEN.encode(), b"Nush AI Telegram webhook", hashlib.sha256).hexdigest()
+
+
+@api.post("/telegram/webhook", include_in_schema=False)
+async def telegram_webhook(request: Request):
+    secret = telegram_webhook_secret()
+    if not secret or not hmac.compare_digest(request.headers.get("x-telegram-bot-api-secret-token", ""), secret):
+        raise HTTPException(403, "Invalid Telegram webhook secret")
+
+    update = await request.json()
+    message = update.get("message") if isinstance(update, dict) else None
+    chat = message.get("chat") if isinstance(message, dict) else None
+    text = message.get("text", "") if isinstance(message, dict) else ""
+    if not isinstance(chat, dict) or chat.get("type") != "private" or not isinstance(text, str) or not text.startswith("/"):
+        return {"ok": True}
+
+    command = text.split(maxsplit=1)[0].split("@", maxsplit=1)[0]
+    if command != "/start":
+        return {"ok": True}
+
+    async with httpx.AsyncClient(timeout=10) as telegram:
+        response = await telegram.post(
+            f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+            json={
+                "chat_id": chat["id"],
+                "text": "Welcome to Nush AI. Tap below to open the app.",
+                "reply_markup": {"inline_keyboard": [[{"text": "Open Nush AI", "web_app": {"url": TELEGRAM_WEB_APP_URL}}]},]},
+            },
+        )
+    if not response.is_success or not response.json().get("ok"):
+        raise HTTPException(502, "Could not send Telegram start message")
+    return {"ok": True}
 
 
 @api.post("/auth/telegram")
@@ -1489,15 +1526,41 @@ async def seed() -> None:
         await db.users.update_one({"email": ADMIN_EMAIL}, {"$set": {"password_hash": pw}})
 
 
+async def register_telegram_webhook() -> None:
+    if not TELEGRAM_BOT_TOKEN:
+        logger.warning("Telegram webhook is not configured")
+        return
+    try:
+        async with httpx.AsyncClient(timeout=10) as telegram:
+            response = await telegram.post(
+                f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setWebhook",
+                json={
+                    "url": TELEGRAM_WEBHOOK_URL,
+                    "secret_token": telegram_webhook_secret(),
+                    "allowed_updates": ["message"],
+                },
+            )
+            result = response.json()
+        if response.is_success and result.get("ok"):
+            logger.info("Telegram /start webhook registered")
+        else:
+            logger.error("Telegram webhook registration failed (HTTP %s)", response.status_code)
+    except (httpx.RequestError, ValueError):
+        logger.error("Telegram webhook registration failed")
+
+
 @app.on_event("startup")
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes())
+    app.state.telegram_webhook_task = asyncio.create_task(register_telegram_webhook())
     await seed()
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
     app.state.index_task.cancel()
+    app.state.telegram_webhook_task.cancel()
     with suppress(asyncio.CancelledError):
         await app.state.index_task
+        await app.state.telegram_webhook_task
     client.close()
