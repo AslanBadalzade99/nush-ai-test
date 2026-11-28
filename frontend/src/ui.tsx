@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleProp, Text, TextInput, TextInputProps, View, ViewStyle } from "react-native";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { makeStyles, radius, spacing, useTheme } from "./theme";
 
@@ -71,13 +71,17 @@ export function Wrap({ children }: { children: React.ReactNode }) {
 
 export function Ring({ size, stroke, progress, color, track, children }: { size: number; stroke: number; progress: number; color: string; track: string; children?: React.ReactNode }) {
   const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
   const p = Math.max(0, Math.min(1, progress));
+  const center = size / 2;
+  const angle = Math.max(0.001, p) * 2 * Math.PI;
+  const endX = center + r * Math.sin(angle);
+  const endY = center - r * Math.cos(angle);
+  const arc = `M ${center} ${center - r} A ${r} ${r} 0 ${p > 0.5 ? 1 : 0} 1 ${endX} ${endY}`;
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={[c, c]} strokeDashoffset={c * (1 - p)} rotation={-90} originX={size / 2} originY={size / 2} />
+        <Circle cx={center} cy={center} r={r} stroke={track} strokeWidth={stroke} fill="none" />
+        {p >= 0.999 ? <Circle cx={center} cy={center} r={r} stroke={color} strokeWidth={stroke} fill="none" /> : p > 0 ? <Path d={arc} stroke={color} strokeWidth={stroke} strokeLinecap="round" fill="none" /> : null}
       </Svg>
       {children}
     </View>

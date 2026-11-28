@@ -40,7 +40,7 @@ ADMIN_EMAIL = os.environ["ADMIN_EMAIL"]
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_WEB_APP_URL = os.environ.get("TELEGRAM_WEB_APP_URL", "https://nush-ai-test-miniapp.onrender.com/").strip()
-TELEGRAM_WEB_APP_RELEASE = "2026-11-25-recipes-weekly"
+TELEGRAM_WEB_APP_RELEASE = "2026-11-28-recipe-ring-crop-fix"
 TELEGRAM_WEBHOOK_URL = os.environ.get("TELEGRAM_WEBHOOK_URL", "https://nush-ai-api.onrender.com/api/telegram/webhook").strip()
 APPLE_CLIENT_ID = os.environ.get("APPLE_CLIENT_ID", "com.emergent.yemekai.ola3om")
 APPLE_JWKS = jwt.PyJWKClient("https://appleid.apple.com/auth/keys")
@@ -452,8 +452,12 @@ async def search_foods(q: str = "", category: str = "", user: dict = Depends(cur
     if q.strip():
         rx = {"$regex": re.escape(q.strip()), "$options": "i"}
         flt["$or"] = [{"name_az": rx}, {"name_ru": rx}, {"name_en": rx}]
+    recipe_ids = [r["id"] async for r in db.recipes.find({}, {"_id": 0, "id": 1})]
+    non_recipe = {"id": {"$nin": recipe_ids, "$not": re.compile(r"^rcp_")}}
+    flt.update(non_recipe)
     foods = await db.foods.find(flt, FOOD_FIELDS).limit(60).to_list(60)
-    own = await db.foods.find({**{k: v for k, v in flt.items() if k != "status"}, "status": "private", "owner_id": user["user_id"]}, FOOD_FIELDS).limit(20).to_list(20)
+    own_filter = {**{k: v for k, v in flt.items() if k not in ("status", "id")}, "status": "private", "owner_id": user["user_id"], **non_recipe}
+    own = await db.foods.find(own_filter, FOOD_FIELDS).limit(20).to_list(20)
     favs = {f["food_id"] async for f in db.favourites.find({"user_id": user["user_id"]}, {"_id": 0, "food_id": 1})}
     out = own + foods
     for f in out:

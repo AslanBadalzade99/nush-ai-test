@@ -77,7 +77,10 @@ export default function AddFood() {
   const foods = useQuery({
     enabled: catalog && !manual && !sel,
     queryKey: ["foods", q, cat],
-    queryFn: () => (cat === "favourites" ? api<any[]>("/favourites") : api<any[]>(`/foods?q=${encodeURIComponent(q)}&category=${cat}`)),
+    queryFn: async () => {
+      const result = await (cat === "favourites" ? api<any[]>("/favourites") : api<any[]>(`/foods?q=${encodeURIComponent(q)}&category=${cat}`));
+      return result.filter((item) => !String(item.id ?? "").startsWith("rcp_") && !item.recipe_id && item.kind !== "recipe");
+    },
   });
   const fav = async (id: string) => {
     if (favoritePending.current.has(id)) return;
@@ -208,7 +211,7 @@ export default function AddFood() {
         </ChipRow>
       </View>
       <FlatList
-        data={foods.data ?? []}
+        data={(foods.data ?? []).filter((item: any) => !String(item.id ?? "").startsWith("rcp_") && !item.recipe_id && item.kind !== "recipe")}
         keyExtractor={(f) => f.id}
         contentContainerStyle={{ padding: spacing.md, paddingTop: spacing.xs, gap: spacing.sm, paddingBottom: insets.bottom + spacing.lg }}
         ListHeaderComponent={

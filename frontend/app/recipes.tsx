@@ -9,6 +9,7 @@ import { addMeal, defaultMealType } from "@/src/data";
 import { localizePieceUnit, useI18n } from "@/src/i18n";
 import { queryClient } from "@/src/query-client";
 import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
+import { recipeImages } from "@/src/recipe-images";
 import { Btn, Card, Chip, Field, Header, Ionicons, toast, useText, Wrap } from "@/src/ui";
 
 const CATEGORIES = [
@@ -128,7 +129,7 @@ export default function Recipes() {
         <View style={s.resultsHead}><Text style={tx.h3}>{t.recipe_library}</Text><Text style={tx.muted}>{filteredRecipes.length}</Text></View>
         {list.isLoading ? <ActivityIndicator color={colors.brandPrimary} /> : list.isError ? <Card style={{ alignItems: "center", gap: spacing.sm }}><Text style={tx.muted}>{list.error instanceof ApiError && list.error.status === 0 ? t.network : list.error.message}</Text><Btn title={t.retry} variant="secondary" onPress={() => { void list.refetch(); }} /></Card> : filteredRecipes.length === 0 ? <Card><Text style={tx.muted}>—</Text></Card> : filteredRecipes.map((r: any) => (
           <Card key={r.id} testID={`recipe-${r.id}`} style={{ gap: spacing.sm }}>
-            {r.image_url ? <Image source={{ uri: r.image_url }} style={s.recipeImage as ImageStyle} resizeMode="cover" /> : null}
+            {(recipeImages[r.id] || r.image_url) ? <Image source={recipeImages[r.id] ?? { uri: r.image_url }} style={s.recipeImage as ImageStyle} resizeMode="cover" /> : null}
             <Pressable onPress={() => setOpen(open === r.id ? null : r.id)} style={s.recipeTop}>
               <View style={{ flex: 1 }}><Text style={tx.h3}>{r[`title_${lang}`]}</Text><Text style={s.recipeMeta}>{r.prep_min} {t.minutes} · {Math.round(r.kcal)} {t.kcal} · ~{r.cost_azn} ₼</Text>
                 <View style={s.macroRow}><Text style={s.macroP}>P {r.protein}g</Text><Text style={s.macroC}>C {r.carbs}g</Text><Text style={s.macroF}>F {r.fat}g</Text></View><Text style={[tx.muted, { color: colors.warning }]}>{t.estimated}</Text></View>
