@@ -51,7 +51,7 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
 
 export default function AddFood() {
   const { t, lang, foodName } = useI18n();
-  const { meal = "breakfast", date, manual: manualEntry, mealId } = useLocalSearchParams<{ meal: string; date: string; manual?: string; mealId?: string }>();
+  const { meal = "breakfast", date, manual: manualEntry, mealId, mode } = useLocalSearchParams<{ meal: string; date: string; manual?: string; mealId?: string; mode?: string }>();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const s = useS();
@@ -73,7 +73,9 @@ export default function AddFood() {
       setManualMeal({ name: mealEdit.data.name || "", ingredients: mealEdit.data.ingredients || "", grams: String(mealEdit.data.grams || 100), kcal: String(mealEdit.data.kcal ?? ""), protein: String(mealEdit.data.protein ?? 0), carbs: String(mealEdit.data.carbs ?? 0), fat: String(mealEdit.data.fat ?? 0) });
     setManual(true);
   }, [mealEdit.data]);
+  const catalog = mode === "catalog";
   const foods = useQuery({
+    enabled: catalog && !manual && !sel,
     queryKey: ["foods", q, cat],
     queryFn: () => (cat === "favourites" ? api<any[]>("/favourites") : api<any[]>(`/foods?q=${encodeURIComponent(q)}&category=${cat}`)),
   });
@@ -182,6 +184,17 @@ export default function AddFood() {
       </View>
     );
 
+  if (!catalog && !manual) return (
+    <View style={s.root}>
+      <Header title={t.add_meal} onBack={() => router.back()} />
+      <View style={{ padding: spacing.md, gap: spacing.md }}>
+        <Text style={tx.muted}>{lang === "ru" ? "Выберите, как добавить блюдо в дневник." : lang === "az" ? "Yeməyi gündəliyə əlavə etmə üsulunu seçin." : "Choose how to add a meal to your diary."}</Text>
+        <Btn testID="add-manually-button" title={t.manual_entry} icon="create-outline" onPress={() => setManual(true)} />
+        <Btn testID="add-barcode-button" title={t.barcode} icon="barcode-outline" variant="secondary" onPress={() => router.push({ pathname: "/barcode", params: { meal, date } })} />
+      </View>
+    </View>
+  );
+
   return (
     <View style={s.root}>
       <Header title={`${t.add_meal} · ${(t as any)[meal]}`} onBack={() => router.back()} />
@@ -199,10 +212,7 @@ export default function AddFood() {
         keyExtractor={(f) => f.id}
         contentContainerStyle={{ padding: spacing.md, paddingTop: spacing.xs, gap: spacing.sm, paddingBottom: insets.bottom + spacing.lg }}
         ListHeaderComponent={
-          <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
-            <Btn testID="add-manually-button" title={t.manual_entry} icon="create-outline" variant="secondary" onPress={() => setManual(true)} />
-            <Btn testID="add-barcode-button" title={t.barcode} icon="barcode-outline" variant="ghost" onPress={() => router.push({ pathname: "/barcode", params: { meal } })} />
-          </View>
+          <Text style={[tx.muted, { marginBottom: spacing.sm }]}>{t.search_food}</Text>
         }
         ListEmptyComponent={foods.isLoading ? <ActivityIndicator color={colors.brandPrimary} /> : <Text style={tx.muted}>—</Text>}
         renderItem={({ item }) => (

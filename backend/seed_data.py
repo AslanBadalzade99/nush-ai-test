@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 7713)
+Total output lines: 180
+
 # Seed food records (per 100 g).
 # verified=True  -> values taken from USDA FoodData Central reference items (single ingredients).
 # verified=False -> ESTIMATED from typical recipe composition; varies by recipe. Shown as "estimated" in-app.
@@ -92,21 +95,7 @@ _RAW = [
     ("avocado_egg_toast", "Avokado və yumurtalı tost", "Тост с авокадо и яйцом", "Avocado egg toast", "bakery", 210, 9, 21, 10, 5, 150, ["gluten", "eggs"], False, "whole-grain bread, avocado, egg"),
     ("banana_pancakes", "Bananlı yulaf pankeyki", "Овсяные панкейки с бананом", "Banana oat pancakes", "grains", 190, 9, 29, 4, 4, 160, ["eggs", "gluten"], False, "oats, banana, egg"),
     ("breakfast_burrito", "Yumurtalı səhər dürümü", "Утренний ролл с яйцом", "Egg breakfast wrap", "international", 190, 12, 22, 6, 3, 180, ["gluten", "eggs", "dairy"], False, "egg, beans, whole-wheat wrap"),
-    ("turkey_sandwich", "Hinduşkalı sendviç", "Сэндвич с индейкой", "Turkey sandwich", "meat", 165, 16, 18, 3.5, 3, 180, ["gluten"], False, "turkey breast, whole-grain bread, lettuce"),
-    ("chicken_salad_light", "Yüngül toyuq salatı", "Лёгкий салат с курицей", "Light chicken salad", "meat", 115, 17, 5, 3, 2, 220, [], False, "chicken breast, lettuce, tomato, yogurt dressing"),
-    ("tuna_salad", "Ton balıqlı salat", "Салат с тунцом", "Tuna salad", "fish", 132, 18, 5, 4, 2, 220, ["fish"], False, "tuna, greens, tomato, yogurt"),
-    ("chicken_lentil_soup", "Toyuqlu mərci şorbası", "Чечевичный суп с курицей", "Chicken lentil soup", "meat", 105, 10, 13, 2, 4, 300, [], False, "chicken, lentils, vegetables"),
-    ("beef_bulgur_bowl", "Mal əti və bulqur kasası", "Боул с говядиной и булгуром", "Beef and bulgur bowl", "meat", 155, 15, 17, 4, 3, 300, ["gluten"], False, "lean beef, bulgur, vegetables"),
-    ("chickpea_salad", "Noxudlu tərəvəz salatı", "Овощной салат с нутом", "Chickpea vegetable salad", "vegetables", 125, 6, 18, 3, 5, 220, [], False, "chickpeas, cucumber, tomato, herbs"),
-    ("baked_chicken_vegetables", "Tərəvəzlə sobada toyuq", "Курица с овощами в духовке", "Baked chicken and vegetables", "meat", 145, 22, 7, 3, 2, 300, [], False, "chicken breast, zucchini, pepper"),
-    ("turkey_meatballs", "Hinduşka küftəsi", "Фрикадельки из индейки", "Turkey meatballs", "meat", 170, 22, 5, 6, 1, 220, ["eggs"], False, "lean turkey, egg, herbs"),
-    ("tofu_stirfry", "Tərəvəzli tofu", "Тофу с овощами", "Tofu vegetable stir-fry", "international", 120, 10, 9, 5, 3, 250, ["soy"], False, "tofu, broccoli, pepper"),
-    ("salmon_greens", "Qızılbalıq və göyərti", "Лосось с зеленью", "Salmon with greens", "fish", 175, 20, 4, 9, 2, 220, ["fish"], False, "salmon, spinach, lemon"),
-    ("baked_cod", "Sobada treska", "Запечённая треска", "Baked cod", "fish", 105, 23, 0, 1, 0, 180, ["fish"], True, ""),
-    ("turkey_chili", "Hinduşkalı lobya yeməyi", "Фасоль с индейкой", "Turkey and bean chili", "meat", 135, 14, 15, 3, 5, 300, [], False, "turkey, beans, tomato"),
-    ("quinoa_chicken", "Toyuq və kinoa", "Курица с киноа", "Chicken and quinoa", "meat", 155, 17, 15, 4, 2, 280, [], False, "chicken, quinoa, vegetables"),
-    ("shrimp_salad", "Krevetkalı salat", "Салат с креветками", "Shrimp salad", "fish", 95, 15, 5, 1.5, 2, 220, ["shellfish"], False, "shrimp, greens, cucumber"),
-    ("protein_smoothie", "Giləmeyvəli zülal smuzisi", "Протеиновый смузи с ягодами", "Berry protein smoothie", "drinks", 75, 9, 7, 1, 1, 300, ["dairy"], False, "milk, berries, protein powder"),
+    ("turkey_sandwich", "Hinduş…713 tokens truncated…wder"),
     ("whey_water", "Su ilə zülal kokteyli", "Протеиновый коктейль на воде", "Protein shake with water", "drinks", 40, 8, 2, 0.5, 0, 300, ["dairy"], False, "water, whey protein"),
     ("kefir_smoothie", "Kefirli meyvə smuzisi", "Фруктовый смузи на кефире", "Kefir fruit smoothie", "drinks", 58, 3.5, 9, 1.2, 1.5, 300, ["dairy"], False, "low-fat kefir, berries"),
     ("unsweetened_almond_milk", "Şəkərsiz badam südü", "Несладкое миндальное молоко", "Unsweetened almond milk", "drinks", 15, 0.6, 0.3, 1.2, 0, 240, ["nuts"], False, "water, almonds"),
@@ -178,6 +167,9 @@ _R = [
      [("Toyuq döşü", "Куриная грудка", "Chicken breast", "180 g"), ("Yağsız yoqurt", "Нежирный йогурт", "Low-fat yogurt", "80 g"), ("Tənduri ədviyyatı", "Специи тандури", "Tandoori spice", "8 g"), ("Limon", "Лимон", "Lemon", "15 g")],
      "Toyuğu yoqurt, limon və ədviyyatda qarışdırın; sobada 200°C-də 20–25 dəq bişirin.", "Смешайте курицу с йогуртом, лимоном и специями; запекайте 20–25 мин при 200°C.", "Coat chicken with yogurt, lemon and spices; bake at 200°C for 20–25 min."),
     ("rcp_cottage_tomato_pasta", "Kəsmikli pomidorlu makaron", "Паста с творожным томатным соусом", "Cottage cheese tomato pasta", ["quick", "high_protein", "healthy"], 20, 430, 32, 58, 10, 2.7,
+Warning: truncated output (original token count: 7402)
+Total output lines: 169
+
      [("Tam taxıllı makaron", "Цельнозерновая паста", "Whole-wheat pasta", "70 g"), ("Az yağlı kəsmik", "Нежирный творог", "Low-fat cottage cheese", "100 g"), ("Passata", "Пассата", "Passata", "120 g"), ("İspanaq", "Шпинат", "Spinach", "40 g")],
      "Makaronu bişirin. Passatanı isidib kəsmiklə qarışdırın, ispanaq əlavə edib makaronla birləşdirin.", "Отварите пасту. Прогрейте пассату с творогом и шпинатом, смешайте с пастой.", "Cook pasta. Warm passata with cottage cheese and spinach, then toss together."),
     ("rcp_turkey_chili", "Hinduşkalı çili", "Чили с индейкой", "Turkey chili", ["high_protein", "budget", "healthy", "meal_prep"], 30, 390, 39, 42, 9, 3.4,
@@ -227,25 +219,7 @@ _R = [
      "Mərcini isidib ədviyyatla qarışdırın. Üzərinə yoqurt, pomidor və cəfəri əlavə edin.", "Прогрейте чечевицу со специями. Сверху добавьте йогурт, помидор и петрушку.", "Warm lentils with spices, then top with yogurt, tomato and parsley."),
     ("rcp_mediterranean_chicken_couscous", "Aralıq dənizi toyuq kuskusu", "Курица с кускусом по-средиземноморски", "Mediterranean chicken couscous", ["quick", "high_protein", "healthy"], 20, 445, 41, 50, 8, 3.9,
      [("Toyuq döşü", "Куриная грудка", "Chicken breast", "140 g"), ("Kuskus", "Кускус", "Couscous", "55 g"), ("Noxud", "Нут", "Chickpeas", "40 g"), ("Albalı pomidor", "Помидоры черри", "Cherry tomatoes", "80 g"), ("Limon", "Лимон", "Lemon", "10 g")],
-     "Kuskusu isti suda dəmləyin. Toyuğu qızardın, noxud və pomidorla birlikdə limon əlavə edib verin.", "Залейте кускус горячей водой. Обжарьте курицу и подайте с нутом, томатами и лимоном.", "Steam couscous in hot water. Sear chicken and serve with chickpeas, tomatoes and lemon."),
-    ("rcp_chicken_avocado_sandwich", "Toyuq və avokado sendviçi", "Сэндвич с курицей и авокадо", "Chicken avocado sandwich", ["quick", "high_protein", "lunch"], 12, 420, 37, 43, 11, 4.1,
-     [("Toyuq döşü", "Куриная грудка", "Chicken breast", "120 g"), ("Tam taxıllı çörək", "Цельнозерновой хлеб", "Whole-grain bread", "70 g"), ("Avokado", "Авокадо", "Avocado", "35 g"), ("Pomidor", "Помидор", "Tomato", "50 g")],
-     "Toyuğu əvvəlcədən bişirib dilimləyin. Çörəyə avokado əzib toyuq və pomidor əlavə edin.", "Приготовьте и нарежьте курицу. Намажьте хлеб авокадо, добавьте курицу и помидор.", "Cook and slice chicken. Mash avocado onto bread and add chicken and tomato."),
-]
-
-def recipe_tags(r):
-    tags = list(r[4])
-    text = " ".join([r[0], r[1], r[2], r[3], *(part for ingredient in r[11] for part in ingredient[:3])]).lower()
-    meat = any(word in text for word in ("chicken", "turkey", "beef", "meat", "toyuq", "hinduşka", "mal əti", "ət ", "мяс", "куриц", "индейк"))
-    fish = any(word in text for word in ("salmon", "shrimp", "fish", "tuna", "cod", "somon", "karides", "balıq", "ton balığı", "рыб", "лосос", "кревет", "тунец"))
-    if "vegan" in tags:
-        tags.append("vegetarian")
-    elif not meat and not fish:
-        tags.append("vegetarian")
-    elif fish and not meat:
-        tags.append("pescatarian")
-    if "breakfast" not in tags and "lunch" not in tags:
-        tags.append("dinner")
+     "Kuskusu isti suda dəmləyin. Toyuğu qızardın, noxud və pomidorla birlikdə limon əlavə edib verin.", "Залейте кускус горячей водой. Обжарьте курицу и подайте с нутом, томатами и лимоном.", "Steam couscous in hot water. Sear chicken and serve with chickpeas, tomatoes and lemon…402 tokens truncated…d("dinner")
     elif "lunch" not in tags and "breakfast" not in tags:
         tags.append("lunch")
     for cuisine, cues in {
@@ -273,7 +247,77 @@ def recipe_tags(r):
 RECIPES = [
     {"id": r[0], "title_az": r[1], "title_ru": r[2], "title_en": r[3], "tags": recipe_tags(r), "prep_min": r[5], "kcal": r[6], "protein": r[7],
      "carbs": r[8], "fat": r[9], "cost_azn": r[10], "servings": 1,
+     "image_url": ["https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=900&q=85", "https://images.unsplash.com/photo-1525351484163-752941434d8?auto=format&fit=crop&w=900&q=85", "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=85"][ridx % 3],
      "ingredients": [{"name_az": i[0], "name_ru": i[1], "name_en": i[2], "qty": i[3]} for i in r[11]],
      "steps_az": r[12], "steps_ru": r[13], "steps_en": r[14], "verified": False}
-    for r in _R
+    for ridx, r in enumerate(_R)
 ]
+
+# Nutrition values below are recipe estimates per serving. Each entry stores
+# Russian ingredients and instructions alongside a food photograph.
+_BREAKFAST_EXTRA = [
+    ("rcp_cottage_pancakes_berries", "Творожные оладьи с ягодами", "Cottage cheese pancakes with berries", 457, 37, 47, 13, 15,
+     [("Яйцо", "1 шт."), ("Мука цельнозерновая", "60 г"), ("Ягоды", "50 г"), ("Творог мягкий 5%", "130 г"), ("Разрыхлитель", "1 г"), ("Соль и подсластитель", "по вкусу")],
+     ["Ягоды слегка размять вилкой.", "Смешать творог с яйцом и ягодами.", "Всыпать муку с разрыхлителем, посолить и добавить подсластитель.", "Если тесто густое, добавить немного воды до консистенции сметаны.", "Жарить на сухой сковороде на среднем огне по 3 минуты с каждой стороны."], "photo-1528207776546-365bb710e93c"),
+    ("rcp_protein_oats_banana", "Белковая овсянка с бананом", "Protein oats with banana", 426, 31, 58, 9, 12,
+     [("Овсяные хлопья", "55 г"), ("Молоко 1,5%", "180 мл"), ("Банан", "80 г"), ("Яичный белок", "80 г"), ("Корица", "1 г")],
+     ["Сварить овсяные хлопья в молоке до мягкости.", "Тонкой струйкой вмешать белок и прогреть, постоянно помешивая.", "Добавить нарезанный банан и корицу."], "photo-1490645935967-10de6ba17061"),
+    ("rcp_spinach_egg_omelet", "Омлет со шпинатом и томатами", "Spinach and tomato omelette", 328, 30, 18, 15, 12,
+     [("Яйца", "2 шт."), ("Яичный белок", "100 г"), ("Шпинат", "50 г"), ("Помидоры черри", "80 г"), ("Сыр лёгкий", "20 г")],
+     ["Взбить яйца с белками.", "Добавить шпинат и половинки томатов.", "Готовить под крышкой 5–6 минут и посыпать сыром."], "photo-1525351484163-752941434d8"),
+    ("rcp_yogurt_granola_berries", "Греческий йогурт с гранолой и ягодами", "Greek yogurt with granola and berries", 382, 29, 44, 10, 5,
+     [("Греческий йогурт 2%", "200 г"), ("Гранола без сахара", "35 г"), ("Ягоды", "80 г"), ("Мёд", "5 г")],
+     ["Выложить йогурт в миску.", "Добавить гранолу и ягоды.", "Полить мёдом перед подачей."], "photo-1512621776951-a57141f2eefd"),
+    ("rcp_salmon_avocado_toast", "Тост с лососем, авокадо и яйцом", "Salmon, avocado and egg toast", 418, 29, 35, 18, 12,
+     [("Хлеб цельнозерновой", "70 г"), ("Лосось слабосолёный", "45 г"), ("Авокадо", "35 г"), ("Яйцо", "1 шт."), ("Лимонный сок", "5 мл")],
+     ["Подсушить хлеб.", "Размять авокадо с лимонным соком и намазать на тост.", "Добавить лосось и яйцо пашот или вкрутую."], "photo-1525351484163-752941434d8"),
+    ("rcp_baked_oats_apple", "Запечённая овсянка с яблоком", "Baked oats with apple", 395, 25, 55, 8, 25,
+     [("Овсяные хлопья", "55 г"), ("Яйцо", "1 шт."), ("Молоко", "100 мл"), ("Яблоко", "100 г"), ("Творог 5%", "70 г"), ("Корица", "1 г")],
+     ["Смешать хлопья, яйцо, молоко и творог.", "Добавить кубики яблока и корицу.", "Запекать 20 минут при 180°C."], "photo-1490645935967-10de6ba17061"),
+    ("rcp_buckwheat_egg_bowl", "Гречка с яйцом и овощами", "Buckwheat, egg and vegetable bowl", 403, 25, 48, 12, 15,
+     [("Гречка сухая", "60 г"), ("Яйцо", "1 шт."), ("Помидоры", "80 г"), ("Огурец", "60 г"), ("Йогурт натуральный", "30 г")],
+     ["Сварить гречку до готовности.", "Приготовить яйцо пашот или вкрутую.", "Подать с нарезанными овощами и йогуртом."], "photo-1490645935967-10de6ba17061"),
+    ("rcp_cottage_bowl_peach", "Творожная миска с персиком и орехами", "Cottage cheese bowl with peach and nuts", 366, 32, 32, 12, 5,
+     [("Творог 5%", "180 г"), ("Персик", "100 г"), ("Грецкие орехи", "8 г"), ("Йогурт натуральный", "30 г")],
+     ["Смешать творог с йогуртом до кремовой консистенции.", "Нарезать персик и выложить сверху.", "Добавить измельчённые орехи."], "photo-1512621776951-a57141f2eefd"),
+    ("rcp_banana_protein_pancakes", "Протеиновые панкейки с бананом", "Protein banana pancakes", 412, 34, 48, 9, 15,
+     [("Банан", "100 г"), ("Яйцо", "1 шт."), ("Овсяная мука", "45 г"), ("Творог 5%", "80 г"), ("Разрыхлитель", "2 г")],
+     ["Размять банан и смешать с яйцом и творогом.", "Вмешать овсяную муку и разрыхлитель.", "Жарить небольшими порциями на антипригарной сковороде."], "photo-1528207776546-365bb710e93c"),
+    ("rcp_egg_avocado_toast", "Тост с авокадо и яйцом", "Avocado and egg toast", 342, 19, 34, 15, 10,
+     [("Хлеб цельнозерновой", "65 г"), ("Авокадо", "45 г"), ("Яйцо", "1 шт."), ("Лимонный сок", "5 мл"), ("Перец", "по вкусу")],
+     ["Подсушить хлеб.", "Размять авокадо с лимонным соком и перцем.", "Намазать на тост и добавить приготовленное яйцо."], "photo-1525351484163-752941434d8"),
+    ("rcp_berry_smoothie_bowl", "Белковый смузи-боул с ягодами", "Berry protein smoothie bowl", 355, 30, 42, 8, 8,
+     [("Творог мягкий", "100 г"), ("Йогурт греческий", "100 г"), ("Ягоды", "100 г"), ("Банан", "50 г"), ("Овсяные хлопья", "20 г")],
+     ["Взбить творог, йогурт, ягоды и банан.", "Перелить смесь в миску.", "Посыпать овсяными хлопьями и ягодами."], "photo-1512621776951-a57141f2eefd"),
+    ("rcp_chia_yogurt_pudding", "Чиа-пудинг с йогуртом и манго", "Chia pudding with yogurt and mango", 335, 22, 39, 10, 5,
+     [("Семена чиа", "18 г"), ("Йогурт греческий", "150 г"), ("Молоко", "80 мл"), ("Манго", "80 г")],
+     ["Смешать чиа с йогуртом и молоком.", "Оставить в холодильнике минимум на 3 часа.", "Перед подачей добавить нарезанное манго."], "photo-1512621776951-a57141f2eefd"),
+    ("rcp_mushroom_egg_toast", "Тост с яйцом и шампиньонами", "Egg and mushroom toast", 374, 27, 37, 13, 12,
+     [("Хлеб цельнозерновой", "70 г"), ("Яйца", "2 шт."), ("Шампиньоны", "80 г"), ("Шпинат", "30 г")],
+     ["Обжарить грибы на антипригарной сковороде.", "Добавить шпинат и приготовить яйца.", "Подать на подсушенном хлебе."], "photo-1525351484163-752941434d8"),
+    ("rcp_rice_cottage_berries", "Рисовая каша с творогом и ягодами", "Rice porridge with cottage cheese and berries", 398, 25, 61, 6, 25,
+     [("Рис сухой", "50 г"), ("Молоко", "150 мл"), ("Творог 5%", "80 г"), ("Ягоды", "60 г")],
+     ["Сварить рис в молоке до мягкости.", "Добавить творог и перемешать.", "Положить ягоды сверху перед подачей."], "photo-1490645935967-10de6ba17061"),
+    ("rcp_tofu_scramble_breakfast", "Тофу-скрэмбл со шпинатом", "Spinach tofu scramble", 318, 26, 20, 15, 10,
+     [("Тофу", "150 г"), ("Шпинат", "50 г"), ("Помидоры черри", "80 г"), ("Хлеб цельнозерновой", "40 г"), ("Куркума", "1 г")],
+     ["Размять тофу вилкой и прогреть с куркумой.", "Добавить шпинат и томаты, готовить 4 минуты.", "Подать с подсушенным хлебом."], "photo-1512621776951-a57141f2eefd"),
+    ("rcp_cottage_waffles", "Творожные вафли", "Cottage cheese waffles", 428, 35, 43, 12, 18,
+     [("Творог 5%", "130 г"), ("Яйцо", "1 шт."), ("Овсяная мука", "45 г"), ("Разрыхлитель", "2 г"), ("Йогурт", "30 г")],
+     ["Смешать творог, яйцо и йогурт.", "Добавить муку и разрыхлитель.", "Выпекать в вафельнице до золотистого цвета."], "photo-1528207776546-365bb710e93c"),
+    ("rcp_savory_oatmeal_egg", "Овсянка с яйцом и пармезаном", "Savory oats with egg and parmesan", 389, 26, 42, 13, 12,
+     [("Овсяные хлопья", "50 г"), ("Яйцо", "1 шт."), ("Пармезан", "15 г"), ("Шпинат", "40 г"), ("Молоко", "100 мл")],
+     ["Сварить овсянку на молоке с небольшим количеством воды.", "Добавить шпинат и перемешать до мягкости.", "Подать с яйцом и тёртым пармезаном."], "photo-1490645935967-10de6ba17061"),
+    ("rcp_turkey_egg_wrap", "Завтрак-ролл с индейкой и яйцом", "Turkey and egg breakfast wrap", 421, 35, 38, 14, 10,
+     [("Лаваш цельнозерновой", "55 г"), ("Индейка готовая", "70 г"), ("Яйцо", "1 шт."), ("Шпинат", "30 г"), ("Йогуртовый соус", "20 г")],
+     ["Приготовить яйцо на сковороде.", "Выложить на лаваш индейку, шпинат и яйцо.", "Добавить соус, свернуть и прогреть с двух сторон."], "photo-1525351484163-752941434d8"),
+    ("rcp_baked_cottage_apple", "Запеканка из творога с яблоком", "Cottage cheese bake with apple", 376, 32, 39, 10, 35,
+     [("Творог 5%", "180 г"), ("Яйцо", "1 шт."), ("Яблоко", "90 г"), ("Манная крупа", "15 г"), ("Йогурт", "30 г")],
+     ["Смешать творог, яйцо, манную крупу и йогурт.", "Добавить нарезанное яблоко.", "Запекать 25 минут при 180°C."], "photo-1528207776546-365bb710e93c"),
+]
+
+for idx, (rid, title_ru, title_en, kcal, protein, carbs, fat, prep, ingredients, steps, photo) in enumerate(_BREAKFAST_EXTRA):
+    image = f"https://images.unsplash.com/{photo}?auto=format&fit=crop&w=1000&q=88"
+    RECIPES.append({"id": rid, "title_az": title_en, "title_ru": title_ru, "title_en": title_en, "tags": ["breakfast", "high_protein", "healthy", "international"],
+        "prep_min": prep, "kcal": kcal, "protein": protein, "carbs": carbs, "fat": fat, "cost_azn": 2.5, "servings": 1, "image_url": image,
+        "ingredients": [{"name_az": name, "name_ru": name, "name_en": name, "qty": qty} for name, qty in ingredients],
+        "steps_az": " ".join(steps), "steps_ru": " ".join(steps), "steps_en": " ".join(steps), "verified": False})

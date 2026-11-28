@@ -1660,11 +1660,10 @@ async def seed() -> None:
     await db.meal_photos.delete_many({})
     await db.meals.update_many({}, {"$unset": {"photo_url": "", "photo_data": "", "has_photo": ""}})
     await db.foods.update_many({}, {"$unset": {"image_url": ""}})
-    await db.recipes.update_many({}, {"$unset": {"image_url": ""}})
     for f in FOODS:
         await db.foods.update_one({"id": f["id"]}, {"$set": {**f, "status": "approved"}, "$unset": {"image_url": ""}}, upsert=True)
     for r in RECIPES:
-        await db.recipes.update_one({"id": r["id"]}, {"$set": r, "$unset": {"image_url": ""}, "$setOnInsert": {"published": True}}, upsert=True)
+        await db.recipes.update_one({"id": r["id"]}, {"$set": r, "$setOnInsert": {"published": True}}, upsert=True)
     await db.config.update_one({"key": "subscription"}, {"$unset": {"products": "", "trial_days": "", "currency": ""}})
     if not await db.config.find_one({"key": "subscription"}):
         await db.config.insert_one(dict(DEFAULT_SUB_CONFIG))

@@ -85,7 +85,7 @@ export default function Diary() {
         {!(data?.meals ?? []).length ? <Card testID="diary-empty" style={s.empty}>
           <NushMascot size={82} />
           <View style={{ flex: 1, gap: spacing.xs }}><Text style={tx.h3}>{t.diary_empty}</Text><Text style={tx.muted}>{t.diary_empty_sub}</Text></View>
-          <Btn testID="diary-empty-add" title={t.add_meal} onPress={() => router.push({ pathname: "/add-food", params: { meal: "breakfast", date } })} />
+          <Btn testID="diary-empty-recipes" title={t.recipe_library} icon="book-outline" onPress={() => router.push("/(tabs)/recipes")} />
         </Card> : null}
         {(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => {
           const items = (data?.meals ?? []).filter((x: any) => x.meal_type === m);
@@ -97,7 +97,6 @@ export default function Diary() {
                 <Ionicons name={expanded ? "chevron-down" : "chevron-forward"} size={18} color={colors.muted} />
                 <View style={{ flex: 1 }}><Text style={tx.h3}>{t[m]}</Text><Text style={tx.muted}>{items.length ? `${items.length} · ${Math.round(subtotal)} ${t.kcal}` : t.empty_meal}</Text></View>
               </Pressable>
-              <Pressable testID={`diary-add-${m}`} accessibilityRole="button" accessibilityLabel={t.add_meal} onPress={() => router.push({ pathname: "/add-food", params: { meal: m, date } })} style={s.plus}><Ionicons name="add" size={23} color={colors.onBrandPrimary} /></Pressable>
             </View>
             {expanded ? items.map((it: any) => <View key={it.id} testID={`diary-meal-${it.id}`} style={s.item}>
               <View style={{ flex: 1 }}><Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text><Text style={tx.muted}>{Math.round(it.grams)} g · {Math.round(it.kcal)} {t.kcal} · P{Math.round(it.protein)} C{Math.round(it.carbs)} F{Math.round(it.fat)}</Text></View>
