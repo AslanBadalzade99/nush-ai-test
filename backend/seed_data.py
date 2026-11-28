@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 7713)
-Total output lines: 180
-
 # Seed food records (per 100 g).
 # verified=True  -> values taken from USDA FoodData Central reference items (single ingredients).
 # verified=False -> ESTIMATED from typical recipe composition; varies by recipe. Shown as "estimated" in-app.
@@ -95,7 +92,21 @@ _RAW = [
     ("avocado_egg_toast", "Avokado və yumurtalı tost", "Тост с авокадо и яйцом", "Avocado egg toast", "bakery", 210, 9, 21, 10, 5, 150, ["gluten", "eggs"], False, "whole-grain bread, avocado, egg"),
     ("banana_pancakes", "Bananlı yulaf pankeyki", "Овсяные панкейки с бананом", "Banana oat pancakes", "grains", 190, 9, 29, 4, 4, 160, ["eggs", "gluten"], False, "oats, banana, egg"),
     ("breakfast_burrito", "Yumurtalı səhər dürümü", "Утренний ролл с яйцом", "Egg breakfast wrap", "international", 190, 12, 22, 6, 3, 180, ["gluten", "eggs", "dairy"], False, "egg, beans, whole-wheat wrap"),
-    ("turkey_sandwich", "Hinduş…713 tokens truncated…wder"),
+    ("turkey_sandwich", "Hinduşkalı sendviç", "Сэндвич с индейкой", "Turkey sandwich", "meat", 165, 16, 18, 3.5, 3, 180, ["gluten"], False, "turkey breast, whole-grain bread, lettuce"),
+    ("chicken_salad_light", "Yüngül toyuq salatı", "Лёгкий салат с курицей", "Light chicken salad", "meat", 115, 17, 5, 3, 2, 220, [], False, "chicken breast, lettuce, tomato, yogurt dressing"),
+    ("tuna_salad", "Ton balıqlı salat", "Салат с тунцом", "Tuna salad", "fish", 132, 18, 5, 4, 2, 220, ["fish"], False, "tuna, greens, tomato, yogurt"),
+    ("chicken_lentil_soup", "Toyuqlu mərci şorbası", "Чечевичный суп с курицей", "Chicken lentil soup", "meat", 105, 10, 13, 2, 4, 300, [], False, "chicken, lentils, vegetables"),
+    ("beef_bulgur_bowl", "Mal əti və bulqur kasası", "Боул с говядиной и булгуром", "Beef and bulgur bowl", "meat", 155, 15, 17, 4, 3, 300, ["gluten"], False, "lean beef, bulgur, vegetables"),
+    ("chickpea_salad", "Noxudlu tərəvəz salatı", "Овощной салат с нутом", "Chickpea vegetable salad", "vegetables", 125, 6, 18, 3, 5, 220, [], False, "chickpeas, cucumber, tomato, herbs"),
+    ("baked_chicken_vegetables", "Tərəvəzlə sobada toyuq", "Курица с овощами в духовке", "Baked chicken and vegetables", "meat", 145, 22, 7, 3, 2, 300, [], False, "chicken breast, zucchini, pepper"),
+    ("turkey_meatballs", "Hinduşka küftəsi", "Фрикадельки из индейки", "Turkey meatballs", "meat", 170, 22, 5, 6, 1, 220, ["eggs"], False, "lean turkey, egg, herbs"),
+    ("tofu_stirfry", "Tərəvəzli tofu", "Тофу с овощами", "Tofu vegetable stir-fry", "international", 120, 10, 9, 5, 3, 250, ["soy"], False, "tofu, broccoli, pepper"),
+    ("salmon_greens", "Qızılbalıq və göyərti", "Лосось с зеленью", "Salmon with greens", "fish", 175, 20, 4, 9, 2, 220, ["fish"], False, "salmon, spinach, lemon"),
+    ("baked_cod", "Sobada treska", "Запечённая треска", "Baked cod", "fish", 105, 23, 0, 1, 0, 180, ["fish"], True, ""),
+    ("turkey_chili", "Hinduşkalı lobya yeməyi", "Фасоль с индейкой", "Turkey and bean chili", "meat", 135, 14, 15, 3, 5, 300, [], False, "turkey, beans, tomato"),
+    ("quinoa_chicken", "Toyuq və kinoa", "Курица с киноа", "Chicken and quinoa", "meat", 155, 17, 15, 4, 2, 280, [], False, "chicken, quinoa, vegetables"),
+    ("shrimp_salad", "Krevetkalı salat", "Салат с креветками", "Shrimp salad", "fish", 95, 15, 5, 1.5, 2, 220, ["shellfish"], False, "shrimp, greens, cucumber"),
+    ("protein_smoothie", "Giləmeyvəli zülal smuzisi", "Протеиновый смузи с ягодами", "Berry protein smoothie", "drinks", 75, 9, 7, 1, 1, 300, ["dairy"], False, "milk, berries, protein powder"),
     ("whey_water", "Su ilə zülal kokteyli", "Протеиновый коктейль на воде", "Protein shake with water", "drinks", 40, 8, 2, 0.5, 0, 300, ["dairy"], False, "water, whey protein"),
     ("kefir_smoothie", "Kefirli meyvə smuzisi", "Фруктовый смузи на кефире", "Kefir fruit smoothie", "drinks", 58, 3.5, 9, 1.2, 1.5, 300, ["dairy"], False, "low-fat kefir, berries"),
     ("unsweetened_almond_milk", "Şəkərsiz badam südü", "Несладкое миндальное молоко", "Unsweetened almond milk", "drinks", 15, 0.6, 0.3, 1.2, 0, 240, ["nuts"], False, "water, almonds"),
@@ -167,9 +178,6 @@ _R = [
      [("Toyuq döşü", "Куриная грудка", "Chicken breast", "180 g"), ("Yağsız yoqurt", "Нежирный йогурт", "Low-fat yogurt", "80 g"), ("Tənduri ədviyyatı", "Специи тандури", "Tandoori spice", "8 g"), ("Limon", "Лимон", "Lemon", "15 g")],
      "Toyuğu yoqurt, limon və ədviyyatda qarışdırın; sobada 200°C-də 20–25 dəq bişirin.", "Смешайте курицу с йогуртом, лимоном и специями; запекайте 20–25 мин при 200°C.", "Coat chicken with yogurt, lemon and spices; bake at 200°C for 20–25 min."),
     ("rcp_cottage_tomato_pasta", "Kəsmikli pomidorlu makaron", "Паста с творожным томатным соусом", "Cottage cheese tomato pasta", ["quick", "high_protein", "healthy"], 20, 430, 32, 58, 10, 2.7,
-Warning: truncated output (original token count: 7402)
-Total output lines: 169
-
      [("Tam taxıllı makaron", "Цельнозерновая паста", "Whole-wheat pasta", "70 g"), ("Az yağlı kəsmik", "Нежирный творог", "Low-fat cottage cheese", "100 g"), ("Passata", "Пассата", "Passata", "120 g"), ("İspanaq", "Шпинат", "Spinach", "40 g")],
      "Makaronu bişirin. Passatanı isidib kəsmiklə qarışdırın, ispanaq əlavə edib makaronla birləşdirin.", "Отварите пасту. Прогрейте пассату с творогом и шпинатом, смешайте с пастой.", "Cook pasta. Warm passata with cottage cheese and spinach, then toss together."),
     ("rcp_turkey_chili", "Hinduşkalı çili", "Чили с индейкой", "Turkey chili", ["high_protein", "budget", "healthy", "meal_prep"], 30, 390, 39, 42, 9, 3.4,
@@ -219,7 +227,25 @@ Total output lines: 169
      "Mərcini isidib ədviyyatla qarışdırın. Üzərinə yoqurt, pomidor və cəfəri əlavə edin.", "Прогрейте чечевицу со специями. Сверху добавьте йогурт, помидор и петрушку.", "Warm lentils with spices, then top with yogurt, tomato and parsley."),
     ("rcp_mediterranean_chicken_couscous", "Aralıq dənizi toyuq kuskusu", "Курица с кускусом по-средиземноморски", "Mediterranean chicken couscous", ["quick", "high_protein", "healthy"], 20, 445, 41, 50, 8, 3.9,
      [("Toyuq döşü", "Куриная грудка", "Chicken breast", "140 g"), ("Kuskus", "Кускус", "Couscous", "55 g"), ("Noxud", "Нут", "Chickpeas", "40 g"), ("Albalı pomidor", "Помидоры черри", "Cherry tomatoes", "80 g"), ("Limon", "Лимон", "Lemon", "10 g")],
-     "Kuskusu isti suda dəmləyin. Toyuğu qızardın, noxud və pomidorla birlikdə limon əlavə edib verin.", "Залейте кускус горячей водой. Обжарьте курицу и подайте с нутом, томатами и лимоном.", "Steam couscous in hot water. Sear chicken and serve with chickpeas, tomatoes and lemon…402 tokens truncated…d("dinner")
+     "Kuskusu isti suda dəmləyin. Toyuğu qızardın, noxud və pomidorla birlikdə limon əlavə edib verin.", "Залейте кускус горячей водой. Обжарьте курицу и подайте с нутом, томатами и лимоном.", "Steam couscous in hot water. Sear chicken and serve with chickpeas, tomatoes and lemon."),
+    ("rcp_chicken_avocado_sandwich", "Toyuq və avokado sendviçi", "Сэндвич с курицей и авокадо", "Chicken avocado sandwich", ["quick", "high_protein", "lunch"], 12, 420, 37, 43, 11, 4.1,
+     [("Toyuq döşü", "Куриная грудка", "Chicken breast", "120 g"), ("Tam taxıllı çörək", "Цельнозерновой хлеб", "Whole-grain bread", "70 g"), ("Avokado", "Авокадо", "Avocado", "35 g"), ("Pomidor", "Помидор", "Tomato", "50 g")],
+     "Toyuğu əvvəlcədən bişirib dilimləyin. Çörəyə avokado əzib toyuq və pomidor əlavə edin.", "Приготовьте и нарежьте курицу. Намажьте хлеб авокадо, добавьте курицу и помидор.", "Cook and slice chicken. Mash avocado onto bread and add chicken and tomato."),
+]
+
+def recipe_tags(r):
+    tags = list(r[4])
+    text = " ".join([r[0], r[1], r[2], r[3], *(part for ingredient in r[11] for part in ingredient[:3])]).lower()
+    meat = any(word in text for word in ("chicken", "turkey", "beef", "meat", "toyuq", "hinduşka", "mal əti", "ət ", "мяс", "куриц", "индейк"))
+    fish = any(word in text for word in ("salmon", "shrimp", "fish", "tuna", "cod", "somon", "karides", "balıq", "ton balığı", "рыб", "лосос", "кревет", "тунец"))
+    if "vegan" in tags:
+        tags.append("vegetarian")
+    elif not meat and not fish:
+        tags.append("vegetarian")
+    elif fish and not meat:
+        tags.append("pescatarian")
+    if "breakfast" not in tags and "lunch" not in tags:
+        tags.append("dinner")
     elif "lunch" not in tags and "breakfast" not in tags:
         tags.append("lunch")
     for cuisine, cues in {
