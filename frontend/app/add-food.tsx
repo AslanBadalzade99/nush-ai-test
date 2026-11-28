@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -59,7 +59,7 @@ export default function AddFood() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [sel, setSel] = useState<any>(null);
-  const [creating, setCreating] = useState<any>(null);
+  const favoritePending = useRef(new Set<string>());
   const [manual, setManual] = useState(manualEntry === "1" || !!mealId);
   const [manualMeal, setManualMeal] = useState({ name: "", ingredients: "", grams: "100", kcal: "", protein: "", carbs: "", fat: "" });
   const [estimating, setEstimating] = useState(false);
@@ -77,15 +77,23 @@ export default function AddFood() {
     queryKey: ["foods", q, cat],
     queryFn: () => (cat === "favourites" ? api<any[]>("/favourites") : api<any[]>(`/foods?q=${encodeURIComponent(q)}&category=${cat}`)),
   });
-  const fav = async (id: string) => { await api(`/favourites/${id}`, { method: "POST" }); queryClient.invalidateQueries({ queryKey: ["foods"] }); };
-  const categoryLabel = (c: string) => c === "low_calorie" ? t.food_low_calorie : c === "high_protein" ? t.food_high_protein : c === "high_calorie" ? t.food_high_calorie : CAT_LABEL[c][li];
-  const createFood = async () => {
-    try {
-      const n = Object.fromEntries(["kcal", "protein", "carbs", "fat"].map((k) => [k, +creating[k] || 0]));
-      const f = await api("/foods", { body: { name_az: creating.name, ...n, category: "other", serving_g: 100 } });
-      setCreating(null); setSel(f); queryClient.invalidateQueries({ queryKey: ["foods"] });
-    } catch { toast(t.error); }
+  const fav = async (id: string) => {
+    if (favoritePending.current.has(id)) return;
+    favoritePending.current.add(id);
+    const snapshots = queryClient.getQueriesData<any[]>({ queryKey: ["foods"] });
+    const current = foods.data?.find((food: any) => food.id === id);
+    const nextValue = !(current?.favourite || cat === "favourites");
+    for (const [key, value] of snapshots) if (value) queryClient.setQueryData(key, value.map((food: any) => food.id === id ? { ...food, favourite: nextValue } : food));
+    try { await api(`/favourites/${id}`, { method: "POST" }); }
+    catch {
+      for (const [key, value] of snapshots) queryClient.setQueryData(key, value);
+      toast(t.error);
+    } finally {
+      favoritePending.current.delete(id);
+      queryClient.invalidateQueries({ queryKey: ["foods"] });
+    }
   };
+  const categoryLabel = (c: string) => c === "low_calorie" ? t.food_low_calorie : c === "high_protein" ? t.food_high_protein : c === "high_calorie" ? t.food_high_calorie : CAT_LABEL[c][li];
   const requestMealEstimate = async () => {
     if (!manualMeal.name.trim() || !(+manualMeal.grams > 0)) throw new Error("Missing dish details");
     setEstimating(true);
@@ -164,21 +172,12 @@ export default function AddFood() {
       </View>
     );
 
-  if (sel || creating)
+  if (sel)
     return (
       <View style={s.root}>
-        <Header title={creating ? t.create_food : t.add_meal} onBack={() => { setSel(null); setCreating(null); }} />
+        <Header title={t.add_meal} onBack={() => setSel(null)} />
         <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: insets.bottom + spacing.lg }}>
-          {sel ? <PortionPanel food={sel} initialMeal={meal} date={date} onDone={() => router.back()} /> : (
-            <Card style={{ gap: spacing.sm }}>
-              <Field testID="create-name" label={t.food_name} value={creating.name} onChangeText={(v) => setCreating({ ...creating, name: v })} />
-              <Text style={tx.muted}>{t.per100}</Text>
-              {(["kcal", "protein", "carbs", "fat"] as const).map((k) => (
-                <Field key={k} testID={`create-${k}`} label={k === "kcal" ? t.calories : t[k]} keyboardType="decimal-pad" value={creating[k]} onChangeText={(v) => setCreating({ ...creating, [k]: v })} />
-              ))}
-              <Btn testID="create-save" title={t.save} disabled={!creating.name} onPress={createFood} />
-            </Card>
-          )}
+          <PortionPanel food={sel} initialMeal={meal} date={date} onDone={() => router.back()} />
         </KeyboardAwareScrollView>
       </View>
     );
@@ -202,10 +201,7 @@ export default function AddFood() {
         ListHeaderComponent={
           <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
             <Btn testID="add-manually-button" title={t.manual_entry} icon="create-outline" variant="secondary" onPress={() => setManual(true)} />
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <Btn testID="create-food-button" style={{ flex: 1 }} title={t.create_food} icon="create-outline" variant="ghost" onPress={() => setCreating({ name: q, kcal: "", protein: "", carbs: "", fat: "" })} />
-              <Btn testID="add-barcode-button" title="" icon="barcode-outline" variant="ghost" onPress={() => router.push({ pathname: "/barcode", params: { meal } })} />
-            </View>
+            <Btn testID="add-barcode-button" title={t.barcode} icon="barcode-outline" variant="ghost" onPress={() => router.push({ pathname: "/barcode", params: { meal } })} />
           </View>
         }
         ListEmptyComponent={foods.isLoading ? <ActivityIndicator color={colors.brandPrimary} /> : <Text style={tx.muted}>—</Text>}
@@ -217,7 +213,7 @@ export default function AddFood() {
                 <Text style={tx.muted}>{item.kcal} {t.kcal} {t.per100} · P{item.protein} C{item.carbs} F{item.fat}</Text>
                 <Text style={[tx.muted, { color: item.verified ? colors.success : colors.warning }]}>{item.verified ? `✓ ${t.verified}` : t.estimated}</Text>
               </View>
-              <Pressable testID={`fav-${item.id}`} hitSlop={10} onPress={() => fav(item.id)}>
+              <Pressable testID={`fav-${item.id}`} accessibilityRole="button" accessibilityLabel={t.favourites} hitSlop={10} onPress={(event) => { event.stopPropagation(); void fav(item.id); }}>
                 <Ionicons name={item.favourite || cat === "favourites" ? "heart" : "heart-outline"} size={22} color={colors.protein} />
               </Pressable>
             </Card>

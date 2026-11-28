@@ -70,7 +70,9 @@ INDEXES: dict[str, list[IndexModel]] = {
     "workout_exercises": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "exercise_photos": [IndexModel([("user_id", ASCENDING), ("exercise_id", ASCENDING)], name="user_exercise_photo", unique=True)],
     "water_logs": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
-    "activity_logs": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
+    "activity_logs": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date"),
+                      IndexModel([("user_id", ASCENDING), ("client_id", ASCENDING)], name="dedupe", unique=True,
+                                 partialFilterExpression={"client_id": {"$type": "string"}})],
     "weight_logs": [IndexModel([("user_id", ASCENDING), ("date", DESCENDING)], name="user_date")],
     "food_scans": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
     "daily_checkins": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date", unique=True)],
@@ -823,6 +825,7 @@ class ActivityIn(BaseModel):
     steps: int = Field(default=0, ge=0, le=100000)
     distance_km: Optional[float] = Field(default=None, ge=0, le=1000)
     date: Optional[str] = None
+    client_id: Optional[str] = Field(default=None, min_length=8, max_length=100)
 
 
 MET = {"walking": 3.5, "running": 9.8, "cycling": 7.5, "swimming": 7.0, "gym": 5.0, "other": 4.0, "steps": 0}
@@ -839,10 +842,15 @@ async def add_activity(body: ActivityIn, user: dict = Depends(current_user)):
         speed_m_min = body.distance_km * 1000 / body.minutes
         met = 6 if speed_m_min < 20 else 8 if speed_m_min < 30 else 10
     kcal = round(met * w * body.minutes / 60 + body.steps * 0.04)
-    doc = {**body.model_dump(), "date": body.date or today_baku(), "id": new_id(), "user_id": user["user_id"],
+    doc = {**body.model_dump(exclude={"client_id"}), "date": body.date or today_baku(), "id": new_id(), "user_id": user["user_id"],
            "kcal_estimate": kcal, "created_at": now().isoformat()}
-    await db.activity_logs.insert_one(doc)
-    doc.pop("_id", None)
+    if body.client_id:
+        await db.activity_logs.update_one({"user_id": user["user_id"], "client_id": body.client_id},
+                                          {"$setOnInsert": {**doc, "client_id": body.client_id}}, upsert=True)
+        doc = await db.activity_logs.find_one({"user_id": user["user_id"], "client_id": body.client_id}, {"_id": 0})
+    else:
+        await db.activity_logs.insert_one(doc)
+        doc.pop("_id", None)
     return doc
 
 

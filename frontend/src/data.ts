@@ -9,6 +9,8 @@ export const useSub = () => useQuery({ queryKey: ["sub"], queryFn: () => api("/s
 export const refreshDiary = () => {
   queryClient.invalidateQueries({ queryKey: ["diary"] });
   queryClient.invalidateQueries({ queryKey: ["weekly"] });
+  queryClient.invalidateQueries({ queryKey: ["weekly-report"] });
+  queryClient.invalidateQueries({ queryKey: ["streak"] });
 };
 
 export const optimisticWater = (date: string, ml: number) => {

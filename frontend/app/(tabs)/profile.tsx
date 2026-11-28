@@ -3,7 +3,7 @@ import * as WebBrowser from "expo-web-browser";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { ActivityIndicator, Image, Platform, Pressable, Share, Text, View } from "react-native";
+import { ActivityIndicator, Image, Platform, Pressable, Share, Text, View, type ImageStyle } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -81,7 +81,7 @@ export default function Profile() {
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.lg }}>
         <Card style={s.userCard}>
           <View style={{ alignItems: "center", gap: spacing.xs }}>
-            <View style={s.avatar}>{user?.picture ? <Image source={{ uri: user.picture }} style={{ width: 56, height: 56, borderRadius: 28 }} /> : <Text style={s.avatarTxt}>{(p.name || "N")[0]}</Text>}</View>
+            <View style={s.avatar}>{user?.picture ? <Image source={{ uri: user.picture }} style={s.avatarImage as ImageStyle} resizeMode="cover" /> : <Text style={s.avatarTxt}>{(p.name || "N")[0]}</Text>}</View>
             <Pressable testID="profile-change-photo" accessibilityRole="button" onPress={changePhoto} disabled={savingPhoto} style={s.photoButton}>
               {savingPhoto ? <ActivityIndicator size="small" color={colors.brandPrimary} /> : <Ionicons name="camera-outline" size={16} color={colors.brandPrimary} />}
               <Text style={[tx.muted, { color: colors.brandPrimary }]}>{savingPhoto ? t.saving_photo : t.change_photo}</Text>
@@ -156,7 +156,8 @@ export default function Profile() {
 const useS = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   userCard: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  avatar: { width: 88, height: 88, borderRadius: 44, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 2, borderColor: c.brandPrimary },
+  avatarImage: { width: "100%", height: "100%" },
   avatarTxt: { fontSize: 24, fontWeight: "800", color: c.onBrandTertiary },
   photoButton: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52, borderBottomWidth: 1, borderBottomColor: c.divider },

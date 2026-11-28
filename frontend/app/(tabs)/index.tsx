@@ -2,23 +2,25 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, todayBaku } from "@/src/api";
 import { useAuth } from "@/src/auth";
-import { optimisticWater, refreshDiary, useDiary } from "@/src/data";
+import { newClientId, optimisticWater, refreshDiary, useDiary } from "@/src/data";
 import { useI18n } from "@/src/i18n";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
 import { Bar, Btn, Card, Field, Ionicons, Ring, toast, useText } from "@/src/ui";
 import { NushMascot } from "@/src/mascot";
+import { storage } from "@/src/utils/storage";
 
 const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
 const MEAL_ICON = { breakfast: "sunny", lunch: "restaurant", dinner: "moon", snack: "cafe" } as const;
 const shiftDate = (date: string, offset: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + offset * 86400000).toISOString().slice(0, 10);
+const DEFAULT_HOME_ORDER = ["progress", "nutrition", "activity", "workouts"];
 
 export default function Home() {
   const { t, lang } = useI18n();
@@ -43,6 +45,12 @@ export default function Home() {
   const [showStreak, setShowStreak] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [showActivity, setShowActivity] = useState(false);
+  const [showActivityDetails, setShowActivityDetails] = useState(false);
+  const [savingActivity, setSavingActivity] = useState(false);
+  const savingActivityLock = useRef(false);
+  const activityRequestId = useRef<string | null>(null);
+  const [showHomeLayout, setShowHomeLayout] = useState(false);
+  const [homeOrder, setHomeOrder] = useState<string[]>(DEFAULT_HOME_ORDER);
   const [activityType, setActivityType] = useState("walking");
   const [activityMinutesInput, setActivityMinutesInput] = useState("");
   const [activityStepsInput, setActivityStepsInput] = useState("");
@@ -77,18 +85,33 @@ export default function Home() {
   const shiftCalendarMonth = (amount: number) => setCalendarCursor(new Date(calendarYear, calendarMonth + amount, 1));
   const openDay = (offset: number) => selectDate(shiftDate(todayKey, offset));
   const selectDate = (date: string) => {
+    activityRequestId.current = null;
     setSelectedDate(date);
     const index = dates.indexOf(date);
     if (index >= 0) dayList.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
   };
   const saveActivity = async () => {
+    if (savingActivityLock.current) return;
     if (!(+activityMinutesInput > 0) && !(["walking", "running"].includes(activityType) && +activityStepsInput > 0)) return toast(t.activity_empty);
+    if (!activityRequestId.current) activityRequestId.current = newClientId();
+    savingActivityLock.current = true;
+    setSavingActivity(true);
     try {
       await api("/activity", { body: { type: activityType, minutes: +activityMinutesInput || 0,
         steps: ["walking", "running"].includes(activityType) ? +activityStepsInput || 0 : 0,
-        distance_km: ["cycling", "swimming"].includes(activityType) ? +activityDistanceInput || null : null, date: selectedDate } });
-      setActivityMinutesInput(""); setActivityStepsInput(""); setActivityDistanceInput(""); setShowActivity(false); refreshDiary(); refetch(); toast(t.saved);
+        distance_km: ["cycling", "swimming"].includes(activityType) ? +activityDistanceInput || null : null, date: selectedDate, client_id: activityRequestId.current } });
+      activityRequestId.current = null;
+      setActivityMinutesInput(""); setActivityStepsInput(""); setActivityDistanceInput(""); setShowActivity(false); setShowActivityDetails(false); refreshDiary(); refetch(); toast(t.saved);
     } catch { toast(t.error); }
+    finally { savingActivityLock.current = false; setSavingActivity(false); }
+  };
+  const moveHomeSection = (index: number, direction: -1 | 1) => {
+    const to = index + direction;
+    if (to < 0 || to >= homeOrder.length) return;
+    const next = [...homeOrder];
+    [next[index], next[to]] = [next[to], next[index]];
+    setHomeOrder(next);
+    void storage.setItem("home_section_order", JSON.stringify(next));
   };
 
   useEffect(() => {
@@ -96,6 +119,14 @@ export default function Home() {
   }, [flame]);
   useEffect(() => {
     void api("/checkin", { method: "POST" }).then(() => streak.refetch()).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    void storage.getItem("home_section_order", JSON.stringify(DEFAULT_HOME_ORDER)).then((saved) => {
+      try {
+        const parsed = JSON.parse(saved || "[]");
+        if (Array.isArray(parsed) && DEFAULT_HOME_ORDER.length === parsed.length && DEFAULT_HOME_ORDER.every((id) => parsed.includes(id))) setHomeOrder(parsed);
+      } catch { /* Keep the default section order for invalid saved data. */ }
+    });
   }, []);
   useEffect(() => {
     const count = streak.data?.current ?? 0;
@@ -110,6 +141,30 @@ export default function Home() {
     optimisticWater(selectedDate, ml);
     try { await api("/water", { body: { ml, date: selectedDate } }); }
     catch { optimisticWater(selectedDate, -ml); toast(t.network); }
+  };
+
+  const homeSections: Record<string, ReactNode> = {
+    progress: <Card testID="home-progress-rings" style={s.ringsCard}>
+      {[[t.calories, Math.min(1, tot.kcal / (tg.calories || 1)), colors.protein, "restaurant-outline"], [t.water, Math.min(1, water / (tg.water_ml || 2000)), colors.brandSecondary, "water-outline"], [t.activity_today, Math.min(1, activityMinutes / activityGoal), colors.fat, "walk-outline"], [t.progress, Math.min(1, (streak.data?.current ?? 0) / 7), colors.carbs, "flame-outline"]].map(([label, progress, color, icon]) => (
+        <View key={String(label)} style={s.ringMetric}><Ring size={64} stroke={6} progress={Number(progress)} color={String(color)} track={colors.surfaceTertiary}><Ionicons name={String(icon) as any} size={20} color={colors.onSurface} /></Ring>
+          <Text style={s.ringValue}>{label === t.calories ? Math.round(tot.kcal) : label === t.water ? `${(water / 1000).toFixed(1)}L` : label === t.progress ? streak.data?.current ?? 0 : activityMinutes}</Text><Text style={s.ringLabel} numberOfLines={1}>{String(label)}</Text></View>
+      ))}
+    </Card>,
+    nutrition: <><Text style={s.sectionTitle}>{t.nutrition}</Text><View style={s.nutritionRow}>{[[t.protein, tot.protein, tg.protein_g, colors.protein, "hand-left-outline"], [t.fat, tot.fat, tg.fat_g, colors.carbs, "leaf-outline"], [t.carbs, tot.carbs, tg.carbs_g, colors.brandSecondary, "nutrition-outline"], [t.water, water / 1000, (tg.water_ml || 2000) / 1000, colors.fat, "water-outline"]].map(([label, value, goal, color, icon]) => (
+      <Card key={String(label)} style={s.nutritionTile}><Ring size={48} stroke={5} progress={Number(value) / (Number(goal) || 1)} color={String(color)} track={colors.surfaceTertiary}><Ionicons name={String(icon) as any} size={16} color={colors.onSurface} /></Ring><Text style={s.nutritionLabel}>{String(label)}</Text></Card>
+    ))}</View></>,
+    activity: <><Text style={s.sectionTitle}>{t.activity_today}</Text><Card testID="home-activity-chart" style={{ gap: spacing.sm }}>
+      <View style={s.between}><Text style={tx.h3}>{t.activity_today}</Text><Text style={tx.muted}>{activityDateLabel}</Text></View>
+      <View style={s.activityRings}>{[[t.activity_kcal, activityCalories, 500, colors.fat, t.kcal], [t.steps_goal, activitySteps, 10000, colors.protein, t.steps], [t.movement_goal, activityMinutes, 30, colors.brandSecondary, t.minutes]].map(([label, value, goal, color, unit]) => (
+        <View key={String(label)} style={s.activityRing}><Ring size={72} stroke={7} progress={Number(value) / Number(goal)} color={String(color)} track={colors.surfaceTertiary}><Text style={s.activityRingValue}>{Math.round(Number(value))}</Text></Ring><Text style={s.activityRingLabel} numberOfLines={2}>{String(label)}</Text><Text style={tx.muted}>{String(unit)}</Text></View>
+      ))}</View>
+      {data?.activities?.length ? <Pressable testID="home-toggle-activities" accessibilityRole="button" accessibilityState={{ expanded: showActivityDetails }} onPress={() => setShowActivityDetails((value) => !value)} style={s.activityDisclosure}>
+        <Text style={[tx.body, { fontWeight: "700" }]}>{showActivityDetails ? t.hide_activities : `${t.show_activities} · ${data.activities.length}`}</Text><Ionicons name={showActivityDetails ? "chevron-up" : "chevron-down"} size={18} color={colors.brandPrimary} />
+      </Pressable> : <Text style={tx.muted}>{t.no_activity_today}</Text>}
+      {showActivityDetails ? (data?.activities ?? []).map((activity: any) => <View key={activity.id} style={s.activityLine}><Ionicons name="walk-outline" size={18} color={colors.brandPrimary} /><View style={{ flex: 1 }}><Text style={tx.body}>{(t as any)[activity.type] ?? activity.type}</Text><Text style={tx.muted}>{activity.minutes} {t.minutes}{activity.steps ? ` · ${activity.steps} ${t.steps}` : ""}{activity.distance_km ? ` · ${activity.distance_km} km` : ""} · ~{activity.kcal_estimate} {t.kcal}</Text></View></View>) : null}
+      <Btn testID="home-log-activity" title={t.log_activity} icon="add" variant="secondary" disabled={savingActivity} onPress={() => setShowActivity(true)} />
+    </Card></>,
+    workouts: <><Text style={s.sectionTitle}>{t.gym ?? "Gym"}</Text><Card testID="home-gym-card" style={s.gymCard}><NushMascot size={74} /><View style={{ flex: 1, gap: 4 }}><Text style={tx.h3}>{t.no_program ?? "No program yet"}</Text><Text style={tx.muted}>{t.choose_program ?? "Choose a program or create your own"}</Text><Pressable onPress={() => router.push("/workouts")} style={s.libraryButton}><Text style={s.libraryText}>{t.choose_library ?? "Choose from library"}</Text></Pressable></View></Card></>,
   };
 
   return (
@@ -157,75 +212,7 @@ export default function Home() {
         </View>
       </Pressable>
 
-      <Card testID="home-progress-rings" style={s.ringsCard}>
-        {[
-          [t.calories, Math.min(1, tot.kcal / (tg.calories || 1)), colors.protein, "restaurant-outline"],
-          [t.water, Math.min(1, water / (tg.water_ml || 2000)), colors.brandSecondary, "water-outline"],
-          [t.activity_today, Math.min(1, activityMinutes / activityGoal), colors.fat, "walk-outline"],
-          [t.progress, Math.min(1, (streak.data?.current ?? 0) / 7), colors.carbs, "flame-outline"],
-        ].map(([label, progress, color, icon]) => (
-          <View key={String(label)} style={s.ringMetric}>
-            <Ring size={64} stroke={6} progress={Number(progress)} color={String(color)} track={colors.surfaceTertiary}>
-              <Ionicons name={String(icon) as any} size={20} color={colors.onSurface} />
-            </Ring>
-            <Text style={s.ringValue}>{label === t.calories ? Math.round(tot.kcal) : label === t.water ? `${(water / 1000).toFixed(1)}L` : label === t.progress ? streak.data?.current ?? 0 : activityMinutes}</Text>
-            <Text style={s.ringLabel} numberOfLines={1}>{String(label)}</Text>
-          </View>
-        ))}
-      </Card>
-
-      <Text style={s.sectionTitle}>{t.nutrition ?? "Nutrition"}</Text>
-      <View style={s.nutritionRow}>
-        {[[t.protein, tot.protein, tg.protein_g, colors.protein, "hand-left-outline"], [t.fat, tot.fat, tg.fat_g, colors.carbs, "leaf-outline"], [t.carbs, tot.carbs, tg.carbs_g, colors.brandSecondary, "nutrition-outline"], [t.water, water / 1000, (tg.water_ml || 2000) / 1000, colors.fat, "water-outline"]].map(([label, value, goal, color, icon]) => (
-          <Card key={String(label)} style={s.nutritionTile}>
-            <Ring size={48} stroke={5} progress={Number(value) / (Number(goal) || 1)} color={String(color)} track={colors.surfaceTertiary}>
-              <Ionicons name={String(icon) as any} size={16} color={colors.onSurface} />
-            </Ring>
-            <Text style={s.nutritionLabel}>{String(label)}</Text>
-          </Card>
-        ))}
-      </View>
-
-      <Text style={s.sectionTitle}>{t.activity_today}</Text>
-      <Card testID="home-activity-chart" style={{ gap: spacing.sm }}>
-        <View style={s.between}>
-          <Text style={tx.h3}>{t.activity_today}</Text>
-        </View>
-        <Text style={tx.muted}>{activityDateLabel}</Text>
-        <View style={s.activityRings}>
-          {[
-            [t.activity_kcal, activityCalories, 500, colors.fat, t.kcal],
-            [t.steps_goal, activitySteps, 10000, colors.protein, t.steps],
-            [t.movement_goal, activityMinutes, 30, colors.brandSecondary, t.minutes],
-          ].map(([label, value, goal, color, unit]) => (
-            <View key={String(label)} style={s.activityRing}>
-              <Ring size={72} stroke={7} progress={Number(value) / Number(goal)} color={String(color)} track={colors.surfaceTertiary}>
-                <Text style={s.activityRingValue}>{Math.round(Number(value))}</Text>
-              </Ring>
-              <Text style={s.activityRingLabel} numberOfLines={2}>{String(label)}</Text>
-              <Text style={tx.muted}>{String(unit)}</Text>
-            </View>
-          ))}
-        </View>
-        {(data?.activities ?? []).length ? (data?.activities ?? []).map((activity: any) => (
-          <View key={activity.id} style={s.activityLine}>
-            <Ionicons name="walk-outline" size={18} color={colors.brandPrimary} />
-            <Text style={[tx.body, { flex: 1 }]}>{(t as any)[activity.type] ?? activity.type}</Text>
-            <Text style={tx.muted}>{activity.minutes} {t.minutes}{activity.steps ? ` · ${activity.steps} ${t.steps}` : ""}{activity.distance_km ? ` · ${activity.distance_km} km` : ""} · ~{activity.kcal_estimate} {t.kcal}</Text>
-          </View>
-        )) : <View style={s.activityEmpty}><NushMascot size={54} /><Text style={[tx.muted, { flex: 1 }]}>{t.no_activity_today}</Text></View>}
-        <Btn testID="home-log-activity" title={t.log_activity} icon="add" variant="secondary" onPress={() => setShowActivity(true)} />
-      </Card>
-
-      <Text style={s.sectionTitle}>{t.gym ?? "Gym"}</Text>
-      <Card testID="home-gym-card" style={s.gymCard}>
-        <NushMascot size={74} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={tx.h3}>{t.no_program ?? "No program yet"}</Text>
-          <Text style={tx.muted}>{t.choose_program ?? "Choose a program or create your own"}</Text>
-          <Pressable onPress={() => router.push("/workouts")} style={s.libraryButton}><Text style={s.libraryText}>{t.choose_library ?? "Choose from library"}</Text></Pressable>
-        </View>
-      </Card>
+      {homeOrder.map((id) => <View key={id} style={{ gap: spacing.sm }}>{homeSections[id]}</View>)}
 
       <Modal visible={showStreak} transparent animationType="fade" onRequestClose={() => setShowStreak(false)}>
         <View style={s.modalBackdrop}><View style={s.streakModal}>
@@ -299,6 +286,7 @@ export default function Home() {
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     onPress={() => {
+                      activityRequestId.current = null;
                       setActivityType(kind);
                       if (!["walking", "running"].includes(kind)) setActivityStepsInput("");
                       if (!["cycling", "swimming"].includes(kind)) setActivityDistanceInput("");
@@ -322,16 +310,16 @@ export default function Home() {
               </View>
               <View style={s.activityInputRow}>
                 <View style={s.activityInputCell}>
-                  <Field testID="home-activity-minutes" label={`${t.activity_duration} (${t.minutes})`} keyboardType="number-pad" value={activityMinutesInput} onChangeText={setActivityMinutesInput} />
+                  <Field testID="home-activity-minutes" label={`${t.activity_duration} (${t.minutes})`} keyboardType="number-pad" value={activityMinutesInput} onChangeText={(value) => { activityRequestId.current = null; setActivityMinutesInput(value); }} />
                 </View>
                 {["walking", "running"].includes(activityType) ? (
                   <View style={s.activityInputCell}>
-                    <Field testID="home-activity-steps" label={t.steps} keyboardType="number-pad" value={activityStepsInput} onChangeText={setActivityStepsInput} />
+                    <Field testID="home-activity-steps" label={t.steps} keyboardType="number-pad" value={activityStepsInput} onChangeText={(value) => { activityRequestId.current = null; setActivityStepsInput(value); }} />
                   </View>
                 ) : null}
                 {["cycling", "swimming"].includes(activityType) ? (
                   <View style={s.activityInputCell}>
-                    <Field testID="home-activity-distance" label={t.distance_km} keyboardType="decimal-pad" value={activityDistanceInput} onChangeText={setActivityDistanceInput} />
+                    <Field testID="home-activity-distance" label={t.distance_km} keyboardType="decimal-pad" value={activityDistanceInput} onChangeText={(value) => { activityRequestId.current = null; setActivityDistanceInput(value); }} />
                   </View>
                 ) : null}
               </View>
@@ -339,7 +327,7 @@ export default function Home() {
           </ScrollView>
 
           <View style={[s.activityBottom, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-            <Btn testID="home-activity-save" title={t.save} icon="checkmark-circle-outline" onPress={saveActivity} />
+            <Btn testID="home-activity-save" title={t.save} icon="checkmark-circle-outline" loading={savingActivity} disabled={savingActivity} onPress={saveActivity} />
           </View>
         </View>
       </Modal>
@@ -438,6 +426,22 @@ export default function Home() {
           <Text style={[tx.body, { color: colors.onBrandTertiary, marginTop: 4 }]}>{t.q3}</Text>
         </Card>
       </Pressable>
+
+      <Pressable testID="home-customize-layout" accessibilityRole="button" onPress={() => setShowHomeLayout(true)}>
+        <Card style={s.layoutPrompt}><Ionicons name="options-outline" size={20} color={colors.brandPrimary} /><Text style={[tx.body, { flex: 1, fontWeight: "700" }]}>{t.home_layout}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} /></Card>
+      </Pressable>
+      <Modal visible={showHomeLayout} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowHomeLayout(false)}>
+        <View style={s.layoutModal}>
+          <View style={s.layoutHeader}><Text style={tx.h2}>{t.home_layout}</Text><Pressable onPress={() => setShowHomeLayout(false)} style={s.modalClose}><Ionicons name="close" size={24} color={colors.onSurface} /></Pressable></View>
+          <Text style={tx.muted}>{t.home_layout_hint}</Text>
+          {homeOrder.map((id, index) => <Card key={id} style={s.layoutRow}>
+            <View style={{ flex: 1 }}><Text style={tx.h3}>{id === "progress" ? t.progress : id === "nutrition" ? t.nutrition : id === "activity" ? t.activity_today : t.gym}</Text><Text style={tx.muted}>{index + 1}</Text></View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.move_up} disabled={index === 0} onPress={() => moveHomeSection(index, -1)} style={s.layoutMove}><Ionicons name="chevron-up" size={20} color={index === 0 ? colors.muted : colors.onSurface} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.move_down} disabled={index === homeOrder.length - 1} onPress={() => moveHomeSection(index, 1)} style={s.layoutMove}><Ionicons name="chevron-down" size={20} color={index === homeOrder.length - 1 ? colors.muted : colors.onSurface} /></Pressable>
+          </Card>)}
+          <Btn title={t.save} onPress={() => setShowHomeLayout(false)} />
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -477,6 +481,12 @@ const useS = makeStyles((c) => ({
   activityRingLabel: { color: c.muted, fontSize: 10, fontWeight: "700", textAlign: "center", minHeight: 28 },
   activityEmpty: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   activityLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.xs },
+  activityDisclosure: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.xs },
+  layoutPrompt: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md },
+  layoutModal: { flex: 1, backgroundColor: c.surface, padding: spacing.md, paddingTop: spacing.xl, gap: spacing.md },
+  layoutHeader: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingRight: 42 },
+  layoutRow: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  layoutMove: { width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceTertiary },
   chartAxis: { flexDirection: "row", justifyContent: "space-between" },
   chartLabel: { color: c.muted, fontSize: 10 },
   chartDots: { flex: 1, position: "relative" },

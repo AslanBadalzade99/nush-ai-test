@@ -1,13 +1,13 @@
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, todayBaku } from "@/src/api";
-import { optimisticWater, refreshDiary, useDiary } from "@/src/data";
+import { newClientId, optimisticWater, refreshDiary, useDiary } from "@/src/data";
 import { useI18n } from "@/src/i18n";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
@@ -27,6 +27,8 @@ export default function Diary() {
   const [date, setDate] = useState(params.date || todayBaku());
   useEffect(() => { if (params.date) setDate(params.date); }, [params.date]);
   const { data } = useDiary(date, lang);
+  const [expandedMeal, setExpandedMeal] = useState<string | null>(null);
+  useEffect(() => { setExpandedMeal(null); }, [date]);
   const report = useQuery({ queryKey: ["weekly-report"], queryFn: () => api<any>("/weekly-report") });
   const [water, setWater] = useState("");
   const [act, setAct] = useState("walking");
@@ -34,6 +36,10 @@ export default function Diary() {
   const [steps, setSteps] = useState("");
   const [distance, setDistance] = useState("");
   const [showActivity, setShowActivity] = useState(false);
+  const [showActivities, setShowActivities] = useState(false);
+  const [savingActivity, setSavingActivity] = useState(false);
+  const savingActivityLock = useRef(false);
+  const activityRequestId = useRef<string | null>(null);
   const activities = data?.activities ?? [];
   const activityTotals = activities.reduce((total: { kcal: number; steps: number; minutes: number }, item: any) => ({
     kcal: total.kcal + (item.kcal_estimate || 0), steps: total.steps + (item.steps || 0), minutes: total.minutes + (item.minutes || 0),
@@ -49,12 +55,18 @@ export default function Diary() {
     catch { optimisticWater(date, -ml); toast(t.network); }
   };
   const addAct = async () => {
+    if (savingActivityLock.current) return;
     if (!(+mins > 0) && !(["walking", "running"].includes(act) && +steps > 0)) return toast(t.activity_empty);
+    if (!activityRequestId.current) activityRequestId.current = newClientId();
+    savingActivityLock.current = true;
+    setSavingActivity(true);
     try {
       await api("/activity", { body: { type: act, minutes: +mins || 0, steps: ["walking", "running"].includes(act) ? +steps || 0 : 0,
-        distance_km: ["cycling", "swimming"].includes(act) ? +distance || null : null, date } });
-      setMins(""); setSteps(""); setDistance(""); setShowActivity(false); refreshDiary(); toast(t.saved);
+        distance_km: ["cycling", "swimming"].includes(act) ? +distance || null : null, date, client_id: activityRequestId.current } });
+      activityRequestId.current = null;
+      setMins(""); setSteps(""); setDistance(""); setShowActivity(false); setShowActivities(false); refreshDiary(); toast(t.saved);
     } catch { toast(t.error); }
+    finally { savingActivityLock.current = false; setSavingActivity(false); }
   };
 
   return (
@@ -75,30 +87,27 @@ export default function Diary() {
           <View style={{ flex: 1, gap: spacing.xs }}><Text style={tx.h3}>{t.diary_empty}</Text><Text style={tx.muted}>{t.diary_empty_sub}</Text></View>
           <Btn testID="diary-empty-add" title={t.add_meal} onPress={() => router.push({ pathname: "/add-food", params: { meal: "breakfast", date } })} />
         </Card> : null}
-        {(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => (
-          <View key={m} style={{ gap: spacing.sm }}>
+        {(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => {
+          const items = (data?.meals ?? []).filter((x: any) => x.meal_type === m);
+          const subtotal = items.reduce((sum: number, item: any) => sum + (item.kcal || 0), 0);
+          const expanded = expandedMeal === m;
+          return <Card key={m} style={s.mealSection}>
             <View style={s.between}>
-              <Text style={tx.h3}>{t[m]}</Text>
-              <Pressable testID={`diary-add-${m}`} onPress={() => router.push({ pathname: "/add-food", params: { meal: m, date } })}><Ionicons name="add-circle" size={28} color={colors.brandPrimary} /></Pressable>
+              <Pressable testID={`diary-toggle-${m}`} accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpandedMeal(expanded ? null : m)} style={s.mealToggle}>
+                <Ionicons name={expanded ? "chevron-down" : "chevron-forward"} size={18} color={colors.muted} />
+                <View style={{ flex: 1 }}><Text style={tx.h3}>{t[m]}</Text><Text style={tx.muted}>{items.length ? `${items.length} · ${Math.round(subtotal)} ${t.kcal}` : t.empty_meal}</Text></View>
+              </Pressable>
+              <Pressable testID={`diary-add-${m}`} accessibilityRole="button" accessibilityLabel={t.add_meal} onPress={() => router.push({ pathname: "/add-food", params: { meal: m, date } })} style={s.plus}><Ionicons name="add" size={23} color={colors.onBrandPrimary} /></Pressable>
             </View>
-            {(data?.meals ?? []).filter((x: any) => x.meal_type === m).map((it: any) => (
-              <Card key={it.id} testID={`diary-meal-${it.id}`} style={s.item}>
-                <View style={{ flex: 1 }}>
-                  <Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text>
-                  <Text style={tx.muted}>{Math.round(it.grams)} g · {Math.round(it.kcal)} {t.kcal} · P{Math.round(it.protein)} C{Math.round(it.carbs)} F{Math.round(it.fat)}</Text>
-                </View>
-                <View style={s.mealActions}>
-                  <Pressable testID={`diary-edit-${it.id}`} accessibilityRole="button" accessibilityLabel={t.edit_meal} onPress={() => router.push({ pathname: "/add-food", params: { mealId: it.id, date, meal: it.meal_type, manual: "1" } })} hitSlop={8} style={s.mealAction}>
-                    <Ionicons name="create-outline" size={19} color={colors.brandPrimary} />
-                  </Pressable>
-                  <Pressable testID={`diary-delete-${it.id}`} accessibilityRole="button" accessibilityLabel={t.delete} onPress={() => del(it.id)} hitSlop={8} style={s.mealAction}>
-                    <Ionicons name="trash-outline" size={19} color={colors.error} />
-                  </Pressable>
-                </View>
-              </Card>
-            ))}
-          </View>
-        ))}
+            {expanded ? items.map((it: any) => <View key={it.id} testID={`diary-meal-${it.id}`} style={s.item}>
+              <View style={{ flex: 1 }}><Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text><Text style={tx.muted}>{Math.round(it.grams)} g · {Math.round(it.kcal)} {t.kcal} · P{Math.round(it.protein)} C{Math.round(it.carbs)} F{Math.round(it.fat)}</Text></View>
+              <View style={s.mealActions}>
+                <Pressable testID={`diary-edit-${it.id}`} accessibilityRole="button" accessibilityLabel={t.edit_meal} onPress={() => router.push({ pathname: "/add-food", params: { mealId: it.id, date, meal: it.meal_type, manual: "1" } })} hitSlop={8} style={s.mealAction}><Ionicons name="create-outline" size={19} color={colors.brandPrimary} /></Pressable>
+                <Pressable testID={`diary-delete-${it.id}`} accessibilityRole="button" accessibilityLabel={t.delete} onPress={() => del(it.id)} hitSlop={8} style={s.mealAction}><Ionicons name="trash-outline" size={19} color={colors.error} /></Pressable>
+              </View>
+            </View>) : null}
+          </Card>;
+        })}
         <Card style={{ gap: spacing.sm }}>
           <Text style={tx.h3}>{t.water}: {((data?.water_ml ?? 0) / 1000).toFixed(2)} L</Text>
           <View style={s.inline}>
@@ -116,12 +125,9 @@ export default function Diary() {
               </View>
             ))}
           </View>
-          {activities.length ? activities.map((activity: any) => <View key={activity.id} style={s.activityRow}>
-            <Ionicons name="walk-outline" size={18} color={colors.brandPrimary} />
-            <Text style={[tx.body, { flex: 1 }]}>{(t as any)[activity.type] ?? activity.type}</Text>
-            <Text style={tx.muted}>{activity.minutes} {t.minutes}{activity.steps ? ` · ${activity.steps} ${t.steps}` : ""}{activity.distance_km ? ` · ${activity.distance_km} km` : ""} · ~{activity.kcal_estimate} {t.kcal}</Text>
-          </View>) : <View style={s.activityEmpty}><NushMascot size={46} /><Text style={[tx.muted, { flex: 1 }]}>{t.no_activity_today}</Text></View>}
-          <Btn testID="diary-add-activity" title={t.log_activity} icon="add" variant="secondary" onPress={() => setShowActivity(true)} />
+          {activities.length ? <Pressable testID="diary-toggle-activities" accessibilityRole="button" accessibilityState={{ expanded: showActivities }} onPress={() => setShowActivities((value) => !value)} style={s.activityDisclosure}><Text style={[tx.body, { fontWeight: "700" }]}>{showActivities ? t.hide_activities : `${t.show_activities} · ${activities.length}`}</Text><Ionicons name={showActivities ? "chevron-up" : "chevron-down"} size={18} color={colors.brandPrimary} /></Pressable> : <Text style={tx.muted}>{t.no_activity_today}</Text>}
+          {showActivities ? activities.map((activity: any) => <View key={activity.id} style={s.activityRow}><Ionicons name="walk-outline" size={18} color={colors.brandPrimary} /><View style={{ flex: 1 }}><Text style={tx.body}>{(t as any)[activity.type] ?? activity.type}</Text><Text style={tx.muted}>{activity.minutes} {t.minutes}{activity.steps ? ` · ${activity.steps} ${t.steps}` : ""}{activity.distance_km ? ` · ${activity.distance_km} km` : ""} · ~{activity.kcal_estimate} {t.kcal}</Text></View></View>) : null}
+          <Btn testID="diary-add-activity" title={t.log_activity} icon="add" variant="secondary" disabled={savingActivity} onPress={() => setShowActivity(true)} />
         </Card>
         {date === todayBaku() ? <Card testID="diary-weekly-report" style={{ gap: spacing.md }}>
           <View style={s.weeklyHeading}><Text style={tx.h3}>{lang === "ru" ? "Кольца прогресса" : lang === "az" ? "İrəliləyiş halqaları" : "Progress rings"}</Text><Text style={tx.muted}>{report.data ? `${report.data.start.slice(5)}–${report.data.end.slice(5)}` : ""}</Text></View>
@@ -148,11 +154,11 @@ export default function Diary() {
         <View style={s.activityModal}>
           <Header title={t.log_activity} onBack={() => setShowActivity(false)} />
           <View style={{ padding: spacing.md, gap: spacing.md }}>
-            <Wrap>{["walking", "running", "cycling", "swimming", "other"].map((kind) => <Chip key={kind} testID={`act-${kind}`} label={(t as any)[kind]} active={act === kind} onPress={() => { setAct(kind); if (!["walking", "running"].includes(kind)) setSteps(""); if (!["cycling", "swimming"].includes(kind)) setDistance(""); }} />)}</Wrap>
-            <Field testID="diary-act-minutes" label={t.minutes} keyboardType="number-pad" value={mins} onChangeText={setMins} />
-            {["walking", "running"].includes(act) ? <Field testID="diary-act-steps" label={t.steps} keyboardType="number-pad" value={steps} onChangeText={setSteps} /> : null}
-            {["cycling", "swimming"].includes(act) ? <Field testID="diary-act-distance" label={t.distance_km} keyboardType="decimal-pad" value={distance} onChangeText={setDistance} /> : null}
-            <Btn testID="diary-act-save" title={t.save} variant="secondary" onPress={addAct} />
+            <Wrap>{["walking", "running", "cycling", "swimming", "other"].map((kind) => <Chip key={kind} testID={`act-${kind}`} label={(t as any)[kind]} active={act === kind} onPress={() => { activityRequestId.current = null; setAct(kind); if (!["walking", "running"].includes(kind)) setSteps(""); if (!["cycling", "swimming"].includes(kind)) setDistance(""); }} />)}</Wrap>
+            <Field testID="diary-act-minutes" label={t.minutes} keyboardType="number-pad" value={mins} onChangeText={(value) => { activityRequestId.current = null; setMins(value); }} />
+            {["walking", "running"].includes(act) ? <Field testID="diary-act-steps" label={t.steps} keyboardType="number-pad" value={steps} onChangeText={(value) => { activityRequestId.current = null; setSteps(value); }} /> : null}
+            {["cycling", "swimming"].includes(act) ? <Field testID="diary-act-distance" label={t.distance_km} keyboardType="decimal-pad" value={distance} onChangeText={(value) => { activityRequestId.current = null; setDistance(value); }} /> : null}
+            <Btn testID="diary-act-save" title={t.save} variant="secondary" loading={savingActivity} disabled={savingActivity} onPress={addAct} />
           </View>
         </View>
       </Modal>
@@ -164,6 +170,8 @@ const useS = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   inline: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  mealSection: { padding: spacing.md, gap: spacing.xs },
+  mealToggle: { flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm },
   nav: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: 12 },
   mealActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
@@ -174,6 +182,7 @@ const useS = makeStyles((c) => ({
   ringValue: { color: c.onSurface, fontSize: 14, fontWeight: "800" },
   ringLabel: { color: c.muted, fontSize: 10, fontWeight: "700", textAlign: "center", minHeight: 28 },
   activityRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.xs },
+  activityDisclosure: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.xs },
   activityEmpty: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   weeklyHeading: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, weeklyRingsRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   nestedRings: { width: 184, height: 184, justifyContent: "center", alignItems: "center" }, ringMiddle: { position: "absolute" }, ringInner: { position: "absolute" },

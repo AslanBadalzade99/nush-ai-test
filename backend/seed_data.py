@@ -261,6 +261,8 @@ def recipe_tags(r):
         tags.append("dairy")
     if r[6] <= 400:
         tags.append("low_calorie")
+    if r[5] <= 5:
+        tags.append("no_cook")
     if r[9] <= 10:
         tags.append("low_fat")
     if r[8] <= 30:
