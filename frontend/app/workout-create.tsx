@@ -25,6 +25,9 @@ export default function WorkoutCreate() {
   const [days, setDays] = useState(2);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>(["squat", "incline-pushup", "glute-bridge"]);
+  const [setType, setSetType] = useState<"straight" | "superset" | "drop">("straight");
+  const [restSeconds, setRestSeconds] = useState("90");
+  const [weightKg, setWeightKg] = useState("0");
   const [exerciseName, setExerciseName] = useState("");
   const [exercisePhoto, setExercisePhoto] = useState<{ uri: string; base64: string } | null>(null);
   const [equipment, setEquipment] = useState("");
@@ -57,8 +60,8 @@ export default function WorkoutCreate() {
 
   const saveManual = async () => {
     const movements = [
-      ...workoutExercises.map((item) => ({ id: item.id, name: item.name[lang], group: item.group, sets: item.sets, reps: item.reps, equipment: item.equipment[lang] })),
-      ...customExercises.map((item) => ({ id: item.id, exercise_id: item.id, has_photo: !!item.has_photo, name: item.name, group: item.group, sets: 3, reps: "8–12", equipment: item.equipment || "", description: item.description || "" })),
+      ...workoutExercises.map((item) => ({ id: item.id, name: item.name[lang], group: item.group, sets: item.sets, reps: item.reps, equipment: item.equipment[lang], set_type: setType, rest_seconds: +restSeconds || 0, weight_kg: +weightKg || 0 })),
+      ...customExercises.map((item) => ({ id: item.id, exercise_id: item.id, has_photo: !!item.has_photo, name: item.name, group: item.group, sets: 3, reps: "8–12", equipment: item.equipment || "", description: item.description || "", set_type: setType, rest_seconds: +restSeconds || 0, weight_kg: +weightKg || 0 })),
     ].filter((item) => selected.includes(item.id));
     if (!name.trim() || !movements.length) return toast(t.error);
     try {
@@ -96,6 +99,8 @@ export default function WorkoutCreate() {
         <Text style={tx.h3}>{text.level}</Text><Wrap>{levels.map((item) => <Chip key={item} testID={`manual-level-${item}`} label={levelLabel(item)} active={level === item} onPress={() => setLevel(item)} />)}</Wrap>
         <Text style={tx.h3}>{text.days}</Text><Wrap>{[2, 3, 4, 5].map((item) => <Chip key={item} testID={`manual-days-${item}`} label={`${item}`} active={days === item} onPress={() => setDays(item)} />)}</Wrap>
         <Text style={tx.h3}>{text.pick}</Text>
+        <Text style={tx.h3}>{lang === "ru" ? "Тип подходов" : "Set style"}</Text><Wrap>{(["straight", "superset", "drop"] as const).map((item) => <Chip key={item} testID={`manual-set-type-${item}`} label={item === "straight" ? (lang === "ru" ? "Обычные" : "Straight") : item === "superset" ? "Superset" : "Drop set"} active={setType === item} onPress={() => setSetType(item)} />)}</Wrap>
+        <View style={{ flexDirection: "row", gap: spacing.sm }}><View style={{ flex: 1 }}><Field testID="manual-rest" label={lang === "ru" ? "Отдых, сек" : "Rest, sec"} keyboardType="number-pad" value={restSeconds} onChangeText={setRestSeconds} /></View><View style={{ flex: 1 }}><Field testID="manual-weight" label={lang === "ru" ? "Вес, кг" : "Weight, kg"} keyboardType="decimal-pad" value={weightKg} onChangeText={setWeightKg} /></View></View>
         {workoutExercises.map((item) => <Chip key={item.id} testID={`manual-exercise-${item.id}`} label={`${selected.includes(item.id) ? "✓ " : ""}${item.name[lang]} · ${item.sets}×${item.reps}`} active={selected.includes(item.id)} onPress={() => setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} />)}
         {customExercises.map((item) => <Chip key={item.id} testID={`manual-exercise-${item.id}`} label={`${selected.includes(item.id) ? "✓ " : ""}${item.name} · ${groupLabel(item.group)}`} active={selected.includes(item.id)} onPress={() => setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} />)}
         <Btn testID="manual-program-save" title={text.save} onPress={saveManual} />

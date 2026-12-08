@@ -710,6 +710,10 @@ async def nutrition_score(date: Optional[str] = None, user: dict = Depends(curre
     meals = await db.meals.find({"user_id": uid, "date": date}, {"_id": 0}).to_list(500)
     totals = {key: round(sum(float(meal.get(key, 0) or 0) for meal in meals), 1)
               for key in ("kcal", "protein", "carbs", "fat", "fibre")}
+    meal_text = " ".join(str(meal.get(key, "")) for meal in meals for key in ("name", "name_az", "name_ru", "name_en", "category")).lower()
+    vegetables = sum(1 for word in ("vegetable", "vegetables", "овощ", "овощи", "tərəvəz", "broccoli", "salad") if word in meal_text)
+    fruits = sum(1 for word in ("fruit", "fruits", "фрукт", "фрукты", "meyvə", "apple", "banana", "berry") if word in meal_text)
+    processed = sum(1 for word in ("processed", "fast food", "чипс", "колбас", "сосиск", "фастфуд", "şirniyyat") if word in meal_text)
     targets = user.get("targets") or {}
     calorie_target = max(float(targets.get("calories") or 2000), 1)
     protein_target = max(float(targets.get("protein_g") or 120), 1)
@@ -718,7 +722,9 @@ async def nutrition_score(date: Optional[str] = None, user: dict = Depends(curre
     protein_score = min(100, (totals["protein"] / protein_target) * 100) if logged else 0
     fibre_score = min(100, (totals["fibre"] / 25) * 100) if logged else 0
     meal_variety = min(100, len({str(meal.get("meal_type") or meal.get("name")) for meal in meals}) * 25)
-    score = round(kcal_score * 0.30 + protein_score * 0.30 + fibre_score * 0.20 + meal_variety * 0.20)
+    produce_score = min(100, (vegetables * 30 + fruits * 20))
+    processed_penalty = min(35, processed * 12)
+    score = round(kcal_score * 0.25 + protein_score * 0.25 + fibre_score * 0.15 + produce_score * 0.20 + meal_variety * 0.15 - processed_penalty)
     score = max(0, min(100, score))
     grade = "Excellent" if score >= 85 else "Good" if score >= 70 else "Needs attention" if score >= 45 else "Start logging"
     contributors = []
@@ -730,6 +736,8 @@ async def nutrition_score(date: Optional[str] = None, user: dict = Depends(curre
         contributors.append("Fibre target is helping your score")
     else:
         contributors.append("Add vegetables, fruit or whole grains")
+    if processed:
+        contributors.append("Processed foods reduced today's score")
     if len(meals) >= 3:
         contributors.append("Meals are spread across the day")
     elif logged:
@@ -739,6 +747,9 @@ async def nutrition_score(date: Optional[str] = None, user: dict = Depends(curre
                 {"key": "calories", "label": "Calories", "value": round(kcal_score), "target": 100},
                 {"key": "protein", "label": "Protein", "value": round(protein_score), "target": 100},
                 {"key": "fibre", "label": "Fibre", "value": round(fibre_score), "target": 100},
+                {"key": "vegetables", "label": "Vegetables", "value": min(100, vegetables * 30), "target": 100},
+                {"key": "fruits", "label": "Fruits", "value": min(100, fruits * 20), "target": 100},
+                {"key": "processed", "label": "Processed food", "value": max(0, 100 - processed_penalty), "target": 100},
                 {"key": "variety", "label": "Variety", "value": round(meal_variety), "target": 100},
             ], "contributors": contributors}
 
@@ -1141,6 +1152,10 @@ class WorkoutExerciseOut(BaseModel):
     group: WorkoutGroupName
     sets: int = Field(ge=1, le=5)
     reps: str = Field(min_length=1, max_length=40)
+    set_type: Literal["straight", "superset", "drop"] = "straight"
+    rest_seconds: int = Field(default=90, ge=0, le=600)
+    weight_kg: float = Field(default=0, ge=0, le=1000)
+    target_reps: Optional[int] = Field(default=None, ge=1, le=200)
     equipment: str = Field(default="Bodyweight", max_length=100)
     description: str = Field(default="", max_length=300)
 
