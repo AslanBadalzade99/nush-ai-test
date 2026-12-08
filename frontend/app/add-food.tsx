@@ -22,13 +22,14 @@ const CAT_LABEL: Record<string, [string, string, string]> = {
 };
 
 export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; initialMeal: string; date?: string; onDone: () => void }) {
-  const { t, foodName } = useI18n();
+  const { t, lang, foodName } = useI18n();
   const s = useS();
   const tx = useText();
   const [g, setG] = useState(String(food.serving_g || 100));
   const [unit, setUnit] = useState<"g" | "cup" | "piece" | "oz">("g");
   const [meal, setMeal] = useState(initialMeal);
   const [saving, setSaving] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const unitFactor = unit === "cup" ? (Number(food.cup_g) || 240) : unit === "piece" ? (Number(food.piece_g) || Number(food.serving_g) || 100) : unit === "oz" ? 28.35 : 1;
   const grams = unit === "g" ? (+g || 0) : (+g || 0) * unitFactor;
   const f = grams / 100;
@@ -41,6 +42,15 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
     } catch { toast(t.error); }
     finally { setSaving(false); }
   };
+  const reportFood = async () => {
+    if (reporting) return;
+    setReporting(true);
+    try {
+      await api("/feedback", { body: { message: `Food data report: ${foodName(food)} (id: ${food.id || "unknown"}). Please review the nutrition, ingredients, or serving data.` } });
+      toast(t.saved);
+    } catch { toast(t.error); }
+    finally { setReporting(false); }
+  };
   return (
     <Card testID="portion-panel" style={{ gap: spacing.sm }}>
       <Text style={tx.h2}>{foodName(food)}</Text>
@@ -51,6 +61,7 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
       <Text testID="portion-kcal" style={tx.h3}>{Math.round(food.kcal * f)} {t.kcal} · {Math.round(grams)} g · P{Math.round(food.protein * f)} C{Math.round(food.carbs * f)} F{Math.round(food.fat * f)}</Text>
       {food.ingredients ? <Text style={tx.muted}>{t.ingredients}: {food.ingredients}</Text> : null}
       {food.allergens?.length ? <Text style={tx.muted}>{t.allergies}: {food.allergens.join(", ")}</Text> : null}
+      <Btn testID="report-food" title={lang === "ru" ? "Сообщить об ошибке" : lang === "az" ? "Səhv barədə məlumat ver" : "Report food data"} icon="flag-outline" variant="ghost" loading={reporting} disabled={reporting} onPress={() => { void reportFood(); }} />
       <Wrap>{(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => <Chip key={m} testID={`portion-meal-${m}`} label={t[m]} active={meal === m} onPress={() => setMeal(m)} />)}</Wrap>
       <Btn testID="portion-save" title={t.add_to_diary} loading={saving} disabled={saving} onPress={save} />
     </Card>
