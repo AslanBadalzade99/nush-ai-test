@@ -8,7 +8,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, todayBaku } from "@/src/api";
-import { newClientId, optimisticWater, refreshDiary, useDiary } from "@/src/data";
+import { dedupeMeals, mealTotals, newClientId, optimisticWater, refreshDiary, useDiary } from "@/src/data";
 import { useI18n } from "@/src/i18n";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -45,7 +45,8 @@ export default function Diary() {
   const activityTotals = activities.reduce((total: { kcal: number; steps: number; minutes: number }, item: any) => ({
     kcal: total.kcal + (item.kcal_estimate || 0), steps: total.steps + (item.steps || 0), minutes: total.minutes + (item.minutes || 0),
   }), { kcal: 0, steps: 0, minutes: 0 });
-  const meals = data?.meals ?? [];
+  const meals = dedupeMeals(data?.meals ?? []);
+  const displayedTotals = mealTotals(meals);
   const ringSteps = report.data?.current?.steps_avg ?? activityTotals.steps;
   const ringSessions = report.data?.current?.active_sessions ?? activities.length;
   const ringMealDays = report.data?.current?.meal_days ?? (meals.length ? 1 : 0);
@@ -91,19 +92,19 @@ export default function Diary() {
           <View style={s.weeklyHeading}><Text style={tx.h3}>{lang === "ru" ? "Кольца прогресса" : lang === "az" ? "İrəliləyiş halqaları" : "Progress rings"}</Text><Text style={tx.muted}>{report.data ? `${report.data.start.slice(5)}–${report.data.end.slice(5)}` : ""}</Text></View>
           <View style={s.weeklyRingsRow}>
             <View style={s.nestedRings}>
-              <Ring size={184} stroke={13} progress={ringSteps / 10000} color={colors.fat} track={colors.surfaceTertiary} />
+              <Ring size={184} stroke={13} progress={ringSteps / 10000} color={colors.carbs} track={colors.surfaceTertiary} />
               <View style={s.ringMiddle}><Ring size={138} stroke={12} progress={ringSessions / 3} color={colors.info} track={colors.surfaceTertiary} /></View>
               <View style={s.ringInner}><Ring size={92} stroke={11} progress={ringMealDays / Math.max(1, report.data?.elapsed ?? 1)} color={colors.brandSecondary} track={colors.surfaceTertiary} /></View>
             </View>
             <View style={s.weeklyMetrics}>
-              <View><Text style={s.metricLabel}><Text style={{ color: colors.fat }}>●</Text>  {lang === "ru" ? "Шаги" : lang === "az" ? "Addımlar" : "Steps"}</Text><Text style={s.metricValue}>{ringSteps.toLocaleString(lang)} <Text style={s.metricSmall}>{lang === "ru" ? "в день" : lang === "az" ? "gündə" : "per day"}</Text></Text></View>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.carbs }}>●</Text>  {lang === "ru" ? "Шаги" : lang === "az" ? "Addımlar" : "Steps"}</Text><Text style={s.metricValue}>{ringSteps.toLocaleString(lang)} <Text style={s.metricSmall}>{lang === "ru" ? "в день" : lang === "az" ? "gündə" : "per day"}</Text></Text></View>
               <View><Text style={s.metricLabel}><Text style={{ color: colors.info }}>●</Text>  {lang === "ru" ? "Активность" : lang === "az" ? "Fəallıq" : "Activity"}</Text><Text style={s.metricValue}>{ringSessions}<Text style={s.metricSmall}> / 3 {lang === "ru" ? "занятий" : lang === "az" ? "məşq" : "sessions"}</Text></Text></View>
               <View><Text style={s.metricLabel}><Text style={{ color: colors.brandSecondary }}>●</Text>  {lang === "ru" ? "Питание" : lang === "az" ? "Qidalanma" : "Nutrition"}</Text><Text style={s.metricValue}>{ringMealDays}<Text style={s.metricSmall}> / {report.data?.elapsed ?? 1} {lang === "ru" ? "дней внесено" : lang === "az" ? "gün qeyd olunub" : "days logged"}</Text></Text></View>
             </View>
           </View>
           <View style={s.progressDetails}>
             <Text style={tx.h3}>{lang === "ru" ? "Сегодня" : lang === "az" ? "Bu gün" : "Today"}</Text>
-            <Text style={tx.body}>{Math.round(data?.totals?.kcal ?? 0)} {t.kcal} · {t.protein}: {Math.round(data?.totals?.protein ?? 0)} {t.g} · {t.carbs}: {Math.round(data?.totals?.carbs ?? 0)} {t.g} · {t.water}: {((data?.water_ml ?? 0) / 1000).toFixed(2)} L</Text>
+            <Text style={tx.body}>{Math.round(displayedTotals.kcal)} {t.kcal} · {t.protein}: {Math.round(displayedTotals.protein)} {t.g} · {t.carbs}: {Math.round(displayedTotals.carbs)} {t.g} · {t.water}: {((data?.water_ml ?? 0) / 1000).toFixed(2)} L</Text>
           </View>
           <View style={s.reportFooter} />
           <Pressable testID="diary-read-weekly-report" accessibilityRole="button" onPress={() => router.push("/weekly-report")} style={s.reportLink}>
@@ -117,7 +118,7 @@ export default function Diary() {
           <Btn testID="diary-empty-recipes" title={t.recipe_library} icon="book-outline" onPress={() => router.push("/(tabs)/recipes")} />
         </Card> : null}
         {(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => {
-          const items = (data?.meals ?? []).filter((x: any) => x.meal_type === m);
+          const items = meals.filter((x: any) => x.meal_type === m);
           const subtotal = items.reduce((sum: number, item: any) => sum + (item.kcal || 0), 0);
           const expanded = expandedMeal === m;
           return <Card key={m} style={s.mealSection}>
@@ -128,7 +129,7 @@ export default function Diary() {
               </Pressable>
             </View>
             {expanded ? items.map((it: any) => <View key={it.id} testID={`diary-meal-${it.id}`} style={s.item}>
-              <View style={{ flex: 1 }}><Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text><Text style={tx.muted}>{Math.round(it.grams)} g · {Math.round(it.kcal)} {t.kcal} · P{Math.round(it.protein)} C{Math.round(it.carbs)} F{Math.round(it.fat)}</Text></View>
+              <View style={{ flex: 1 }}><Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text><Text style={tx.muted}>{Math.round(it.grams)} {t.g} · {Math.round(it.kcal)} {t.kcal}</Text><Text style={tx.muted}>{t.protein}: {Math.round(it.protein)} {t.g} · {t.carbs}: {Math.round(it.carbs)} {t.g} · {t.fat}: {Math.round(it.fat)} {t.g}</Text></View>
               <View style={s.mealActions}>
                 <Pressable testID={`diary-edit-${it.id}`} accessibilityRole="button" accessibilityLabel={t.edit_meal} onPress={() => router.push({ pathname: "/add-food", params: { mealId: it.id, date, meal: it.meal_type, manual: "1" } })} hitSlop={8} style={s.mealAction}><Ionicons name="create-outline" size={19} color={colors.brandPrimary} /></Pressable>
                 <Pressable testID={`diary-delete-${it.id}`} accessibilityRole="button" accessibilityLabel={t.delete} onPress={() => del(it.id)} hitSlop={8} style={s.mealAction}><Ionicons name="trash-outline" size={19} color={colors.error} /></Pressable>

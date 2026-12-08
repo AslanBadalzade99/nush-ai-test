@@ -5,6 +5,19 @@ import { Lang } from "./i18n";
 import { queryClient } from "./query-client";
 
 export const useDiary = (date = todayBaku(), lang?: Lang) => useQuery({ queryKey: ["diary", date, lang], queryFn: () => api(`/diary?date=${date}`) });
+export const dedupeMeals = (meals: any[] = []) => {
+  const seen = new Set<string>();
+  return meals.filter((meal) => {
+    const timeBucket = meal.created_at ? Math.floor(new Date(meal.created_at).getTime() / 10000) : meal.id;
+    const key = [meal.date, meal.meal_type, meal.food_id || meal.recipe_id || meal.name, meal.grams, meal.kcal, meal.protein, meal.carbs, meal.fat, timeBucket].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+export const mealTotals = (meals: any[]) => meals.reduce((total, meal) => ({
+  kcal: total.kcal + (meal.kcal || 0), protein: total.protein + (meal.protein || 0), carbs: total.carbs + (meal.carbs || 0), fat: total.fat + (meal.fat || 0), fibre: total.fibre + (meal.fibre || 0),
+}), { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 });
 export const useSub = () => useQuery({ queryKey: ["sub"], queryFn: () => api("/subscription") });
 export const refreshDiary = () => {
   queryClient.invalidateQueries({ queryKey: ["diary"] });

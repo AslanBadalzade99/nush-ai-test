@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, todayBaku } from "@/src/api";
 import { useAuth } from "@/src/auth";
-import { newClientId, optimisticWater, refreshDiary, useDiary } from "@/src/data";
+import { dedupeMeals, mealTotals, newClientId, optimisticWater, refreshDiary, useDiary } from "@/src/data";
 import { useI18n } from "@/src/i18n";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -58,7 +58,8 @@ export default function Home() {
   const flame = useSharedValue(1);
   const flameStyle = useAnimatedStyle(() => ({ transform: [{ scale: flame.value }, { rotate: `${(flame.value - 1) * 8}deg` }] }));
   const tg = user?.targets ?? {};
-  const tot = data?.totals ?? { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  const displayMeals = dedupeMeals(data?.meals ?? []);
+  const tot = mealTotals(displayMeals);
   const left = Math.round(tg.calories - tot.kcal);
   const water = data?.water_ml ?? 0;
   const motiv = t.motivation[new Date().getDate() % t.motivation.length];
@@ -375,7 +376,7 @@ export default function Home() {
       </Card>
 
       {MEALS.map((m) => {
-        const items = (data?.meals ?? []).filter((x: any) => x.meal_type === m);
+        const items = displayMeals.filter((x: any) => x.meal_type === m);
         const kcal = Math.round(items.reduce((a: number, b: any) => a + b.kcal, 0));
         return (
           <Card key={m} testID={`meal-section-${m}`}>
