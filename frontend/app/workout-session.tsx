@@ -1,0 +1,17 @@
+import { useLocalSearchParams, router } from "expo-router";
+import { useMemo, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { api } from "@/src/api";
+import { useI18n } from "@/src/i18n";
+import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { Btn, Card, Field, Header, toast, useText } from "@/src/ui";
+
+export default function WorkoutSession() {
+  const { program: raw } = useLocalSearchParams<{ program?: string }>(); const { lang, t } = useI18n(); const tx = useText(); const s = useS(); const { colors } = useTheme();
+  const program = useMemo(() => { try { return JSON.parse(raw || "{}"); } catch { return {}; } }, [raw]);
+  const [setNumber, setSetNumber] = useState<Record<string, number>>({}); const [weight, setWeight] = useState<Record<string, string>>({}); const [reps, setReps] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null);
+  const exercises = program.exercises ?? [];
+  const logSet = async (exercise: any, index: number) => { const id = exercise.id || exercise.exercise_id || `${index}`; if (busy) return; setBusy(id); try { await api("/workouts/logs", { body: { program_id: program.id || "library", exercise_id: id, exercise_name: exercise.name, set_number: setNumber[id] || 1, reps: +(reps[id] || String(Number.parseInt(exercise.reps, 10) || 8)), weight_kg: +(weight[id] || exercise.weight_kg || 0), completed: true } }); setSetNumber((current) => ({ ...current, [id]: (current[id] || 1) + 1 })); toast(lang === "ru" ? "Подход сохранён" : "Set saved"); } catch { toast(t.error); } finally { setBusy(null); } };
+  return <View style={s.root}><Header title={lang === "ru" ? "Тренировка" : "Workout"} onBack={() => router.back()} /><ScrollView contentContainerStyle={s.content}><Card style={s.hero}><Text style={tx.h2}>{program.name || (lang === "ru" ? "Тренировка" : "Workout")}</Text><Text style={tx.muted}>{exercises.length} {lang === "ru" ? "упражнений" : "exercises"}</Text></Card>{exercises.map((exercise: any, index: number) => { const id = exercise.id || exercise.exercise_id || `${index}`; return <Card key={`${id}-${index}`} style={s.exercise}><View style={s.exerciseTop}><View style={{ flex: 1 }}><Text style={tx.h3}>{exercise.name}</Text><Text style={tx.muted}>{exercise.set_type === "superset" ? "Superset" : exercise.set_type === "drop" ? "Drop set" : "Straight set"} · {exercise.sets} sets × {exercise.reps}</Text></View><Text style={[tx.h3, { color: colors.brandPrimary }]}>Set {setNumber[id] || 1}</Text></View><View style={s.inputs}><Field label={lang === "ru" ? "Вес, кг" : "Weight, kg"} keyboardType="decimal-pad" value={weight[id] ?? String(exercise.weight_kg || "")} onChangeText={(value) => setWeight((current) => ({ ...current, [id]: value }))} /><Field label={lang === "ru" ? "Повторы" : "Reps"} keyboardType="number-pad" value={reps[id] ?? ""} onChangeText={(value) => setReps((current) => ({ ...current, [id]: value }))} /></View><Btn title={lang === "ru" ? "Завершить подход" : "Complete set"} loading={busy === id} onPress={() => logSet(exercise, index)} /></Card>; })}</ScrollView></View>;
+}
+const useS = makeStyles((c) => ({ root: { flex: 1, backgroundColor: c.surface }, content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }, hero: { gap: spacing.sm, borderColor: c.brandPrimary }, exercise: { gap: spacing.md }, exerciseTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm }, inputs: { flexDirection: "row", gap: spacing.sm }, input: { flex: 1 } }));

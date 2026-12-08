@@ -1197,6 +1197,34 @@ async def delete_workout_program(program_id: str, user: dict = Depends(current_u
     return {"ok": True}
 
 
+class WorkoutSetLogIn(BaseModel):
+    program_id: str = Field(min_length=1, max_length=100)
+    exercise_id: str = Field(min_length=1, max_length=100)
+    exercise_name: str = Field(min_length=1, max_length=160)
+    set_number: int = Field(ge=1, le=20)
+    reps: int = Field(ge=0, le=500)
+    weight_kg: float = Field(ge=0, le=1000)
+    completed: bool = True
+
+
+@api.post("/workouts/logs")
+async def log_workout_set(body: WorkoutSetLogIn, user: dict = Depends(current_user)):
+    doc = {**body.model_dump(), "id": new_id(), "user_id": user["user_id"], "date": today_baku(), "created_at": now().isoformat()}
+    await db.workout_logs.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/workouts/logs")
+async def workout_logs(program_id: str = "", date: Optional[str] = None, user: dict = Depends(current_user)):
+    query = {"user_id": user["user_id"]}
+    if program_id:
+        query["program_id"] = program_id
+    if date:
+        query["date"] = date
+    return await db.workout_logs.find(query, {"_id": 0}).sort("created_at", 1).to_list(500)
+
+
 @api.get("/workouts/exercises")
 async def custom_workout_exercises(user: dict = Depends(current_user)):
     exercises = await db.workout_exercises.find({"user_id": user["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
