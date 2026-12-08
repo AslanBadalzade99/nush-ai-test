@@ -13,7 +13,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Literal, Optional
 from urllib.parse import parse_qsl, urlparse
-import socket
 
 import bcrypt
 import httpx
