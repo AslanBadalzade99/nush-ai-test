@@ -24,6 +24,7 @@ export const refreshDiary = () => {
   queryClient.invalidateQueries({ queryKey: ["weekly"] });
   queryClient.invalidateQueries({ queryKey: ["weekly-report"] });
   queryClient.invalidateQueries({ queryKey: ["streak"] });
+  queryClient.invalidateQueries({ queryKey: ["nutrition-score"] });
 };
 
 export const optimisticWater = (date: string, ml: number) => {

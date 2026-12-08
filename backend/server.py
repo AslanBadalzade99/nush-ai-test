@@ -12,7 +12,8 @@ from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Literal, Optional
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlparse
+import socket
 
 import bcrypt
 import httpx
@@ -698,6 +699,51 @@ async def diary(date: Optional[str] = None, user: dict = Depends(current_user)):
             "current_weight": lw["weight_kg"] if lw else None, "targets": user.get("targets")}
 
 
+@api.get("/nutrition-score")
+async def nutrition_score(date: Optional[str] = None, user: dict = Depends(current_user)):
+    """Return a deterministic nutrition score for the selected day.
+
+    The score is intentionally calculated from logged data so the Home card is
+    useful before an AI provider is configured, and remains explainable.
+    """
+    date = date or today_baku()
+    uid = user["user_id"]
+    meals = await db.meals.find({"user_id": uid, "date": date}, {"_id": 0}).to_list(500)
+    totals = {key: round(sum(float(meal.get(key, 0) or 0) for meal in meals), 1)
+              for key in ("kcal", "protein", "carbs", "fat", "fibre")}
+    targets = user.get("targets") or {}
+    calorie_target = max(float(targets.get("calories") or 2000), 1)
+    protein_target = max(float(targets.get("protein_g") or 120), 1)
+    logged = len(meals) > 0
+    kcal_score = min(100, (totals["kcal"] / calorie_target) * 100) if logged else 0
+    protein_score = min(100, (totals["protein"] / protein_target) * 100) if logged else 0
+    fibre_score = min(100, (totals["fibre"] / 25) * 100) if logged else 0
+    meal_variety = min(100, len({str(meal.get("meal_type") or meal.get("name")) for meal in meals}) * 25)
+    score = round(kcal_score * 0.30 + protein_score * 0.30 + fibre_score * 0.20 + meal_variety * 0.20)
+    score = max(0, min(100, score))
+    grade = "Excellent" if score >= 85 else "Good" if score >= 70 else "Needs attention" if score >= 45 else "Start logging"
+    contributors = []
+    if totals["protein"] >= protein_target * 0.8:
+        contributors.append("Protein target is on track")
+    else:
+        contributors.append("Add a protein-rich food")
+    if totals["fibre"] >= 20:
+        contributors.append("Fibre target is helping your score")
+    else:
+        contributors.append("Add vegetables, fruit or whole grains")
+    if len(meals) >= 3:
+        contributors.append("Meals are spread across the day")
+    elif logged:
+        contributors.append("Log more meals for a clearer score")
+    return {"date": date, "score": score, "grade": grade, "totals": totals,
+            "breakdown": [
+                {"key": "calories", "label": "Calories", "value": round(kcal_score), "target": 100},
+                {"key": "protein", "label": "Protein", "value": round(protein_score), "target": 100},
+                {"key": "fibre", "label": "Fibre", "value": round(fibre_score), "target": 100},
+                {"key": "variety", "label": "Variety", "value": round(meal_variety), "target": 100},
+            ], "contributors": contributors}
+
+
 @api.get("/weekly")
 async def weekly(user: dict = Depends(current_user)):
     end = datetime.strptime(today_baku(), "%Y-%m-%d")
@@ -828,6 +874,8 @@ class ActivityIn(BaseModel):
     minutes: int = Field(ge=0, le=1440)
     steps: int = Field(default=0, ge=0, le=100000)
     distance_km: Optional[float] = Field(default=None, ge=0, le=1000)
+    speed_kmh: Optional[float] = Field(default=None, ge=0, le=100)
+    incline_pct: Optional[float] = Field(default=None, ge=0, le=40)
     date: Optional[str] = None
     client_id: Optional[str] = Field(default=None, min_length=8, max_length=100)
 
@@ -845,6 +893,9 @@ async def add_activity(body: ActivityIn, user: dict = Depends(current_user)):
     elif body.type == "swimming" and body.distance_km and body.minutes:
         speed_m_min = body.distance_km * 1000 / body.minutes
         met = 6 if speed_m_min < 20 else 8 if speed_m_min < 30 else 10
+    elif body.type == "running" and body.speed_kmh:
+        met = 6 if body.speed_kmh < 8 else 8.3 if body.speed_kmh < 10 else 10.5 if body.speed_kmh < 13 else 12.8
+        met += min(body.incline_pct or 0, 10) * 0.15
     kcal = round(met * w * body.minutes / 60 + body.steps * 0.04)
     doc = {**body.model_dump(exclude={"client_id"}), "date": body.date or today_baku(), "id": new_id(), "user_id": user["user_id"],
            "kcal_estimate": kcal, "created_at": now().isoformat()}
@@ -1469,6 +1520,48 @@ async def fav_recipe(rid: str, user: dict = Depends(current_user)):
     if not await db.recipes.find_one({"id": rid}):
         raise HTTPException(404, "Recipe not found")
     return await toggle_fav(rid, user)
+
+
+class RecipeImportIn(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+
+
+@api.post("/recipes/import")
+async def import_recipe(body: RecipeImportIn, user: dict = Depends(current_user)):
+    parsed = urlparse(body.url)
+    allowed_hosts = ("youtube.com", "youtu.be", "tiktok.com", "instagram.com")
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if parsed.scheme not in {"http", "https"} or not host or not (host in allowed_hosts or host.endswith(tuple(f".{item}" for item in allowed_hosts))):
+        raise HTTPException(400, "Use a supported public recipe link")
+    try:
+        async with httpx.AsyncClient(timeout=12, follow_redirects=False, headers={"User-Agent": "NushAI Recipe Import/1.0"}) as client:
+            response = await client.get(body.url)
+        response.raise_for_status()
+    except Exception:
+        raise HTTPException(422, "Could not read this recipe link")
+    match = re.search(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', response.text, re.I | re.S)
+    if not match:
+        raise HTTPException(422, "This page does not contain a readable recipe")
+    try:
+        payload = json.loads(match.group(1).strip())
+        candidates = payload if isinstance(payload, list) else payload.get("@graph", [payload]) if isinstance(payload, dict) else []
+        recipe = next((item for item in candidates if isinstance(item, dict) and (item.get("@type") == "Recipe" or "Recipe" in (item.get("@type") or []))), None)
+    except (ValueError, TypeError):
+        recipe = None
+    if not recipe:
+        raise HTTPException(422, "No Recipe data found on this page")
+    title = str(recipe.get("name") or "Imported recipe")[:160]
+    ingredients = [{"name": str(item)[:200], "grams": 0} for item in (recipe.get("recipeIngredient") or [])[:50]]
+    instructions = recipe.get("recipeInstructions") or []
+    steps = "\n".join(str(item.get("text") if isinstance(item, dict) else item) for item in instructions)[:5000]
+    doc = {"id": f"rcp_{new_id()[:10]}", "title_az": title, "title_ru": title, "title_en": title,
+           "tags": ["imported", "user"], "prep_min": 1, "kcal": 0, "protein": 0, "carbs": 0, "fat": 0,
+           "cost_azn": 0, "servings": 1, "ingredients": ingredients, "steps_az": steps, "steps_ru": steps,
+           "steps_en": steps, "published": False, "owner_id": user["user_id"], "source_url": body.url,
+           "created_at": now().isoformat()}
+    await db.recipes.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
 
 
 # ---------------- Admin ----------------

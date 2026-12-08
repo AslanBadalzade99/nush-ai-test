@@ -37,6 +37,7 @@ export default function Home() {
   const [calendarCursor, setCalendarCursor] = useState(new Date());
   const weekly = useQuery({ queryKey: ["weekly"], queryFn: () => api<any[]>("/weekly") });
   const streak = useQuery({ queryKey: ["streak"], queryFn: () => api<{ current: number; longest: number; recent: boolean[] }>("/streak") });
+  const nutritionScore = useQuery({ queryKey: ["nutrition-score", selectedDate], queryFn: () => api<any>(`/nutrition-score?date=${selectedDate}`) });
   const streakCount = streak.data?.current ?? 0;
   const streakDays = lang === "ru" ? (streakCount % 10 === 1 && streakCount % 100 !== 11 ? "день подряд" : streakCount % 10 >= 2 && streakCount % 10 <= 4 && (streakCount % 100 < 12 || streakCount % 100 > 14) ? "дня подряд" : "дней подряд") : t.days_in_row;
   const nextStreakDay = streakCount + 1;
@@ -55,6 +56,8 @@ export default function Home() {
   const [activityMinutesInput, setActivityMinutesInput] = useState("");
   const [activityStepsInput, setActivityStepsInput] = useState("");
   const [activityDistanceInput, setActivityDistanceInput] = useState("");
+  const [activitySpeedInput, setActivitySpeedInput] = useState("");
+  const [activityInclineInput, setActivityInclineInput] = useState("");
   const flame = useSharedValue(1);
   const flameStyle = useAnimatedStyle(() => ({ transform: [{ scale: flame.value }, { rotate: `${(flame.value - 1) * 8}deg` }] }));
   const tg = user?.targets ?? {};
@@ -100,9 +103,11 @@ export default function Home() {
     try {
       await api("/activity", { body: { type: activityType, minutes: +activityMinutesInput || 0,
         steps: ["walking", "running"].includes(activityType) ? +activityStepsInput || 0 : 0,
-        distance_km: ["cycling", "swimming"].includes(activityType) ? +activityDistanceInput || null : null, date: selectedDate, client_id: activityRequestId.current } });
+        distance_km: ["cycling", "swimming"].includes(activityType) ? +activityDistanceInput || null : null,
+        speed_kmh: activityType === "running" ? +activitySpeedInput || null : null,
+        incline_pct: activityType === "running" ? +activityInclineInput || null : null, date: selectedDate, client_id: activityRequestId.current } });
       activityRequestId.current = null;
-      setActivityMinutesInput(""); setActivityStepsInput(""); setActivityDistanceInput(""); setShowActivity(false); setShowActivityDetails(false); refreshDiary(); refetch(); toast(t.saved);
+      setActivityMinutesInput(""); setActivityStepsInput(""); setActivityDistanceInput(""); setActivitySpeedInput(""); setActivityInclineInput(""); setShowActivity(false); setShowActivityDetails(false); refreshDiary(); refetch(); toast(t.saved);
     } catch { toast(t.error); }
     finally { savingActivityLock.current = false; setSavingActivity(false); }
   };
@@ -211,6 +216,22 @@ export default function Home() {
           <Text style={s.streakTitle}>{t.streak}</Text>
           <Text style={s.streakSub}>{streakDays} · {t.streak_next} {nextStreakDay}</Text>
         </View>
+      </Pressable>
+
+      <Pressable testID="home-ai-food-card" onPress={() => router.push({ pathname: "/ai-food", params: { date: selectedDate } })}>
+        <Card style={s.aiFoodCard}>
+          <View style={s.aiFoodIcon}><Ionicons name="sparkles" size={22} color={colors.onBrandPrimary} /></View>
+          <View style={{ flex: 1, gap: 3 }}><Text style={tx.h3}>{lang === "ru" ? "Опиши приём пищи" : lang === "az" ? "Yeməyini təsvir et" : "Describe your meal"}</Text><Text style={tx.muted}>{lang === "ru" ? "ИИ посчитает калории и состав" : "AI estimates calories and macros"}</Text></View>
+          <Ionicons name="chevron-forward" size={20} color={colors.brandPrimary} />
+        </Card>
+      </Pressable>
+
+      <Pressable testID="home-nutrition-score" onPress={() => router.push({ pathname: "/nutrition-score", params: { date: selectedDate } })}>
+        <Card style={s.scoreCard}>
+          <Ring size={78} stroke={8} progress={(nutritionScore.data?.score ?? 0) / 100} color={colors.success} track={colors.surfaceTertiary}><Text style={s.scoreNumber}>{nutritionScore.data?.score ?? "—"}</Text></Ring>
+          <View style={{ flex: 1, gap: 3 }}><Text style={tx.h3}>{lang === "ru" ? "Оценка питания" : lang === "az" ? "Qidalanma balı" : "Nutrition score"}</Text><Text style={tx.muted}>{nutritionScore.data?.grade ?? (lang === "ru" ? "Добавь продукты, чтобы увидеть оценку" : "Log food to see your score")}</Text></View>
+          <Ionicons name="chevron-forward" size={20} color={colors.brandPrimary} />
+        </Card>
       </Pressable>
 
       {homeOrder.map((id) => <View key={id} style={{ gap: spacing.sm }}>{homeSections[id]}</View>)}
@@ -323,6 +344,10 @@ export default function Home() {
                     <Field testID="home-activity-distance" label={t.distance_km} keyboardType="decimal-pad" value={activityDistanceInput} onChangeText={(value) => { activityRequestId.current = null; setActivityDistanceInput(value); }} />
                   </View>
                 ) : null}
+                {activityType === "running" ? <>
+                  <View style={s.activityInputCell}><Field testID="home-activity-speed" label="km/h" keyboardType="decimal-pad" value={activitySpeedInput} onChangeText={(value) => { activityRequestId.current = null; setActivitySpeedInput(value); }} /></View>
+                  <View style={s.activityInputCell}><Field testID="home-activity-incline" label="Incline %" keyboardType="decimal-pad" value={activityInclineInput} onChangeText={(value) => { activityRequestId.current = null; setActivityInclineInput(value); }} /></View>
+                </> : null}
               </View>
             </View>
           </ScrollView>
@@ -493,6 +518,10 @@ const useS = makeStyles((c) => ({
   chartDot: { position: "absolute", bottom: 20, width: 8, height: 8, borderRadius: 4 },
   chartLegend: { color: c.muted, fontSize: 12, marginTop: spacing.sm },
   gymCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 160, backgroundColor: c.surfaceTertiary, borderColor: c.surfaceTertiary, overflow: "hidden" },
+  aiFoodCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderColor: c.brandSecondary },
+  aiFoodIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
+  scoreCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderColor: c.success },
+  scoreNumber: { color: c.onSurface, fontSize: 18, fontWeight: "900" },
   libraryButton: { alignSelf: "flex-start", backgroundColor: c.onSurface, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 9, marginTop: spacing.sm },
   libraryText: { color: c.surface, fontSize: 13, fontWeight: "800" },
   modalBackdrop: { flex: 1, backgroundColor: "#000000AA", justifyContent: "center", padding: spacing.md },

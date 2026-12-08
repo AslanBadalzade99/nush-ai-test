@@ -129,6 +129,7 @@ export default function Profile() {
           {row("chatbubbles-outline", t.assistant, () => router.push("/assistant"), "profile-assistant")}
           {row("notifications-outline", t.reminders, () => router.push("/reminders"), "profile-reminders")}
           {row("book-outline", t.recipe_library, () => router.push("/recipes"), "profile-recipes")}
+          {row("link-outline", lang === "ru" ? "Импортировать рецепт" : "Import recipe", () => router.push("/recipe-import"), "profile-recipe-import")}
           {row("sparkles-outline", lang === "ru" ? "Что нового?" : lang === "az" ? "Nə yenidir?" : "What’s new?", () => router.push("/whats-new"), "profile-whats-new")}
           {row("cart-outline", t.shopping_list, () => router.push("/shopping"), "profile-shopping")}
           {row("download-outline", t.export_data, () => exportData().catch(() => toast(t.error)), "profile-export")}
