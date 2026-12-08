@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FlatList, Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { FlatList, Modal, Pressable, RefreshControl, ScrollView, Share, Text, View } from "react-native";
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -110,6 +110,10 @@ export default function Home() {
       setActivityMinutesInput(""); setActivityStepsInput(""); setActivityDistanceInput(""); setActivitySpeedInput(""); setActivityInclineInput(""); setShowActivity(false); setShowActivityDetails(false); refreshDiary(); refetch(); toast(t.saved);
     } catch { toast(t.error); }
     finally { savingActivityLock.current = false; setSavingActivity(false); }
+  };
+  const shareMeal = async (meal: any) => {
+    const name = meal[`name_${lang}`] || meal.name;
+    await Share.share({ message: `${name}\n${Math.round(meal.kcal || 0)} ${t.kcal} · ${t.protein}: ${Math.round(meal.protein || 0)} ${t.g} · ${t.carbs}: ${Math.round(meal.carbs || 0)} ${t.g} · ${t.fat}: ${Math.round(meal.fat || 0)} ${t.g}` });
   };
   const moveHomeSection = (index: number, direction: -1 | 1) => {
     const to = index + direction;
@@ -417,6 +421,7 @@ export default function Home() {
             {items.map((it: any) => (
               <View key={it.id} style={s.item}>
                 <View style={{ flex: 1, gap: 2 }}><Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text><Text style={tx.muted}>{Math.round(it.grams || 0)} {t.g} · {Math.round(it.kcal)} {t.kcal}</Text><Text style={tx.muted}>{t.protein}: {Math.round(it.protein)} {t.g} · {t.carbs}: {Math.round(it.carbs)} {t.g} · {t.fat}: {Math.round(it.fat)} {t.g}</Text></View>
+                <Pressable testID={`share-meal-${it.id}`} accessibilityRole="button" accessibilityLabel={lang === "ru" ? "Поделиться" : "Share meal"} onPress={() => { void shareMeal(it); }} hitSlop={8} style={s.mealShare}><Ionicons name="share-social-outline" size={19} color={colors.brandPrimary} /></Pressable>
               </View>
             ))}
           </Card>
@@ -585,6 +590,6 @@ const useS = makeStyles((c) => ({
   waterTxt: { color: c.onSurface, fontWeight: "700" },
   mealIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   plus: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
-  item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.sm, marginTop: spacing.sm, borderTopWidth: 1, borderTopColor: c.divider },
+  item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.sm, marginTop: spacing.sm, borderTopWidth: 1, borderTopColor: c.divider }, mealShare: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceTertiary },
   chart: { flexDirection: "row", marginTop: spacing.md },
 }));
