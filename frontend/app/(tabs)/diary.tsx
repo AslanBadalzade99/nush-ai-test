@@ -2,7 +2,8 @@ import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,7 +11,7 @@ import { api, todayBaku } from "@/src/api";
 import { newClientId, optimisticWater, refreshDiary, useDiary } from "@/src/data";
 import { useI18n } from "@/src/i18n";
 import { usesNativeTabs } from "@/src/navigation";
-import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
 import { Btn, Card, Chip, Field, Header, Ionicons, toast, useText, Wrap } from "@/src/ui";
 import { Ring } from "@/src/ui";
 import { NushMascot } from "@/src/mascot";
@@ -78,6 +79,30 @@ export default function Diary() {
           <Pressable testID="diary-next-day" disabled={date >= todayBaku()} onPress={() => setDate(shift(date, 1))} style={s.nav}><Ionicons name="chevron-forward" size={22} color={colors.onSurface} /></Pressable>
         </View>} />
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.lg }}>
+        <Card testID="diary-add-activity-top" style={s.topActivityCard}>
+          <View style={{ flex: 1, gap: 4 }}><Text style={tx.h3}>{t.activity_today}</Text><Text style={tx.muted}>{dateLabel}</Text></View>
+          <Btn testID="diary-add-activity-top-button" title={t.log_activity} icon="add" onPress={() => setShowActivity(true)} disabled={savingActivity} />
+        </Card>
+        <Card testID="diary-weekly-report" style={{ gap: spacing.md }}>
+          <View style={s.weeklyHeading}><Text style={tx.h3}>{lang === "ru" ? "Кольца прогресса" : lang === "az" ? "İrəliləyiş halqaları" : "Progress rings"}</Text><Text style={tx.muted}>{report.data ? `${report.data.start.slice(5)}–${report.data.end.slice(5)}` : ""}</Text></View>
+          <View style={s.weeklyRingsRow}>
+            <View style={s.nestedRings}>
+              <Ring size={184} stroke={13} progress={(report.data?.current?.steps_avg ?? 0) / 10000} color={colors.fat} track={colors.surfaceTertiary} />
+              <View style={s.ringMiddle}><Ring size={138} stroke={12} progress={(report.data?.current?.active_sessions ?? 0) / 3} color={colors.info} track={colors.surfaceTertiary} /></View>
+              <View style={s.ringInner}><Ring size={92} stroke={11} progress={(report.data?.current?.meal_days ?? 0) / Math.max(1, report.data?.elapsed ?? 1)} color={colors.brandSecondary} track={colors.surfaceTertiary} /></View>
+            </View>
+            <View style={s.weeklyMetrics}>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.fat }}>●</Text>  {lang === "ru" ? "Шаги" : lang === "az" ? "Addımlar" : "Steps"}</Text><Text style={s.metricValue}>{(report.data?.current?.steps_avg ?? 0).toLocaleString(lang)} <Text style={s.metricSmall}>{lang === "ru" ? "в день" : lang === "az" ? "gündə" : "per day"}</Text></Text></View>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.info }}>●</Text>  {lang === "ru" ? "Активность" : lang === "az" ? "Fəallıq" : "Activity"}</Text><Text style={s.metricValue}>{report.data?.current?.active_sessions ?? 0}<Text style={s.metricSmall}> / 3 {lang === "ru" ? "занятий" : lang === "az" ? "məşq" : "sessions"}</Text></Text></View>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.brandSecondary }}>●</Text>  {lang === "ru" ? "Питание" : lang === "az" ? "Qidalanma" : "Nutrition"}</Text><Text style={s.metricValue}>{report.data?.current?.meal_days ?? 0}<Text style={s.metricSmall}> / {report.data?.elapsed ?? 0} {lang === "ru" ? "дней внесено" : lang === "az" ? "gün qeyd olunub" : "days logged"}</Text></Text></View>
+            </View>
+          </View>
+          <View style={s.reportFooter} />
+          <Pressable testID="diary-read-weekly-report" accessibilityRole="button" onPress={() => router.push("/weekly-report")} style={s.reportLink}>
+            <Text style={[tx.body, { fontWeight: "700" }]}>{lang === "ru" ? "Разбор недели" : lang === "az" ? "Həftəlik icmal" : "Weekly review"} · {report.data ? 3 : 0} {lang === "ru" ? "вывода" : lang === "az" ? "nəticə" : "insights"}</Text>
+            <Text style={[tx.body, { color: colors.info }]}>{lang === "ru" ? "Читать" : lang === "az" ? "Oxu" : "Read"}  ›</Text>
+          </Pressable>
+        </Card>
         <Card testID="diary-totals">
           <Text style={tx.h2}>{Math.round(data?.totals?.kcal ?? 0)} / {data?.targets?.calories} {t.kcal}</Text>
           <Text style={tx.muted}>{t.protein} {data?.totals?.protein ?? 0}g · {t.carbs} {data?.totals?.carbs ?? 0}g · {t.fat} {data?.totals?.fat ?? 0}g · {t.fibre} {data?.totals?.fibre ?? 0}g</Text>
@@ -126,39 +151,20 @@ export default function Diary() {
           </View>
           {activities.length ? <Pressable testID="diary-toggle-activities" accessibilityRole="button" accessibilityState={{ expanded: showActivities }} onPress={() => setShowActivities((value) => !value)} style={s.activityDisclosure}><Text style={[tx.body, { fontWeight: "700" }]}>{showActivities ? t.hide_activities : `${t.show_activities} · ${activities.length}`}</Text><Ionicons name={showActivities ? "chevron-up" : "chevron-down"} size={18} color={colors.brandPrimary} /></Pressable> : <Text style={tx.muted}>{t.no_activity_today}</Text>}
           {showActivities ? activities.map((activity: any) => <View key={activity.id} style={s.activityRow}><Ionicons name="walk-outline" size={18} color={colors.brandPrimary} /><View style={{ flex: 1 }}><Text style={tx.body}>{(t as any)[activity.type] ?? activity.type}</Text><Text style={tx.muted}>{activity.minutes} {t.minutes}{activity.steps ? ` · ${activity.steps} ${t.steps}` : ""}{activity.distance_km ? ` · ${activity.distance_km} km` : ""} · ~{activity.kcal_estimate} {t.kcal}</Text></View></View>) : null}
-          <Btn testID="diary-add-activity" title={t.log_activity} icon="add" variant="secondary" disabled={savingActivity} onPress={() => setShowActivity(true)} />
+          <Text style={tx.muted}>{t.log_activity}</Text>
         </Card>
-        {date === todayBaku() ? <Card testID="diary-weekly-report" style={{ gap: spacing.md }}>
-          <View style={s.weeklyHeading}><Text style={tx.h3}>{lang === "ru" ? "Кольца прогресса" : lang === "az" ? "İrəliləyiş halqaları" : "Progress rings"}</Text><Text style={tx.muted}>{report.data ? `${report.data.start.slice(5)}–${report.data.end.slice(5)}` : ""}</Text></View>
-          <View style={s.weeklyRingsRow}>
-            <View style={s.nestedRings}>
-              <Ring size={184} stroke={13} progress={(report.data?.current?.steps_avg ?? 0) / 10000} color={colors.fat} track={colors.surfaceTertiary} />
-              <View style={s.ringMiddle}><Ring size={138} stroke={12} progress={(report.data?.current?.active_sessions ?? 0) / 3} color={colors.info} track={colors.surfaceTertiary} /></View>
-              <View style={s.ringInner}><Ring size={92} stroke={11} progress={(report.data?.current?.meal_days ?? 0) / Math.max(1, report.data?.elapsed ?? 1)} color={colors.brandSecondary} track={colors.surfaceTertiary} /></View>
-            </View>
-            <View style={s.weeklyMetrics}>
-              <View><Text style={s.metricLabel}><Text style={{ color: colors.fat }}>●</Text>  {lang === "ru" ? "Шаги" : lang === "az" ? "Addımlar" : "Steps"}</Text><Text style={s.metricValue}>{(report.data?.current?.steps_avg ?? 0).toLocaleString(lang)} <Text style={s.metricSmall}>{lang === "ru" ? "в день" : lang === "az" ? "gündə" : "per day"}</Text></Text></View>
-              <View><Text style={s.metricLabel}><Text style={{ color: colors.info }}>●</Text>  {lang === "ru" ? "Активность" : lang === "az" ? "Fəallıq" : "Activity"}</Text><Text style={s.metricValue}>{report.data?.current?.active_sessions ?? 0}<Text style={s.metricSmall}> / 3 {lang === "ru" ? "занятий" : lang === "az" ? "məşq" : "sessions"}</Text></Text></View>
-              <View><Text style={s.metricLabel}><Text style={{ color: colors.brandSecondary }}>●</Text>  {lang === "ru" ? "Питание" : lang === "az" ? "Qidalanma" : "Nutrition"}</Text><Text style={s.metricValue}>{report.data?.current?.meal_days ?? 0}<Text style={s.metricSmall}> / {report.data?.elapsed ?? 0} {lang === "ru" ? "дней внесено" : lang === "az" ? "gün qeyd olunub" : "days logged"}</Text></Text></View>
-            </View>
-          </View>
-          <View style={s.reportFooter} />
-          <Pressable testID="diary-read-weekly-report" accessibilityRole="button" onPress={() => router.push("/weekly-report")} style={s.reportLink}>
-            <Text style={[tx.body, { fontWeight: "700" }]}>{lang === "ru" ? "Разбор недели" : lang === "az" ? "Həftəlik icmal" : "Weekly review"} · {report.data ? 3 : 0} {lang === "ru" ? "вывода" : lang === "az" ? "nəticə" : "insights"}</Text>
-            <Text style={[tx.body, { color: colors.info }]}>{lang === "ru" ? "Читать" : lang === "az" ? "Oxu" : "Read"}  ›</Text>
-          </Pressable>
-        </Card> : null}
       </KeyboardAwareScrollView>
       <Modal visible={showActivity} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowActivity(false)}>
         <View style={s.activityModal}>
-          <Header title={t.log_activity} onBack={() => setShowActivity(false)} />
-          <View style={{ padding: spacing.md, gap: spacing.md }}>
-            <Wrap>{["walking", "running", "cycling", "swimming", "other"].map((kind) => <Chip key={kind} testID={`act-${kind}`} label={(t as any)[kind]} active={act === kind} onPress={() => { activityRequestId.current = null; setAct(kind); if (!["walking", "running"].includes(kind)) setSteps(""); if (!["cycling", "swimming"].includes(kind)) setDistance(""); }} />)}</Wrap>
-            <Field testID="diary-act-minutes" label={t.minutes} keyboardType="number-pad" value={mins} onChangeText={(value) => { activityRequestId.current = null; setMins(value); }} />
-            {["walking", "running"].includes(act) ? <Field testID="diary-act-steps" label={t.steps} keyboardType="number-pad" value={steps} onChangeText={(value) => { activityRequestId.current = null; setSteps(value); }} /> : null}
-            {["cycling", "swimming"].includes(act) ? <Field testID="diary-act-distance" label={t.distance_km} keyboardType="decimal-pad" value={distance} onChangeText={(value) => { activityRequestId.current = null; setDistance(value); }} /> : null}
-            <Btn testID="diary-act-save" title={t.save} variant="secondary" loading={savingActivity} disabled={savingActivity} onPress={addAct} />
-          </View>
+          <LinearGradient colors={[colors.brandPrimary, colors.info]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.activityHero}>
+            <View style={s.activityHeroIcon}><Ionicons name="pulse-outline" size={24} color={colors.onBrandPrimary} /></View><View style={s.activityHeroCopy}><Text style={s.activityEyebrow}>{t.activity_today}</Text><Text style={s.activityHeroTitle}>{t.log_activity}</Text><Text style={s.activityHeroDate}>{dateLabel}</Text></View><Pressable testID="diary-activity-close" onPress={() => setShowActivity(false)} style={s.activityClose}><Ionicons name="close" size={23} color={colors.onBrandPrimary} /></Pressable>
+          </LinearGradient>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={s.activityScroll}>
+            <View style={s.activitySectionHead}><Text style={tx.h3}>{t.activity_choose}</Text><Ionicons name="sparkles" size={20} color={colors.brandPrimary} /></View>
+            <View style={s.activityChoices}>{([["walking", "walk-outline"], ["running", "speedometer-outline"], ["cycling", "bicycle-outline"], ["swimming", "water-outline"], ["other", "sparkles-outline"]] as const).map(([kind, icon]) => { const selected = act === kind; return <Pressable key={kind} testID={`diary-act-${kind}`} onPress={() => { activityRequestId.current = null; setAct(kind); if (!["walking", "running"].includes(kind)) setSteps(""); if (!["cycling", "swimming"].includes(kind)) setDistance(""); }} style={[s.activityChoice, selected && s.activityChoiceSelected]}><View style={[s.activityChoiceIcon, selected && s.activityChoiceIconSelected]}><Ionicons name={icon as any} size={21} color={selected ? colors.onBrandPrimary : colors.brandPrimary} /></View><Text style={[s.activityChoiceLabel, selected && s.activityChoiceLabelSelected]}>{(t as any)[kind]}</Text>{selected ? <Ionicons name="checkmark-circle" size={18} color={colors.onBrandPrimary} /> : <View style={s.activityChoiceSpacer} />}</Pressable>; })}</View>
+            <View style={s.activityDetailsCard}><View style={s.activityDetailsTitle}><View style={s.activityDetailsIcon}><Ionicons name="timer-outline" size={19} color={colors.brandPrimary} /></View><Text style={tx.h3}>{t.activity_details}</Text></View><View style={s.activityInputRow}><View style={s.activityInputCell}><Field testID="diary-act-minutes" label={`${t.activity_duration} (${t.minutes})`} keyboardType="number-pad" value={mins} onChangeText={(value) => { activityRequestId.current = null; setMins(value); }} /></View>{["walking", "running"].includes(act) ? <View style={s.activityInputCell}><Field testID="diary-act-steps" label={t.steps} keyboardType="number-pad" value={steps} onChangeText={(value) => { activityRequestId.current = null; setSteps(value); }} /></View> : null}{["cycling", "swimming"].includes(act) ? <View style={s.activityInputCell}><Field testID="diary-act-distance" label={t.distance_km} keyboardType="decimal-pad" value={distance} onChangeText={(value) => { activityRequestId.current = null; setDistance(value); }} /></View> : null}</View></View>
+          </ScrollView>
+          <View style={s.activityBottom}><Btn testID="diary-act-save" title={t.save} icon="checkmark-circle-outline" loading={savingActivity} disabled={savingActivity} onPress={addAct} /></View>
         </View>
       </Modal>
     </View>
@@ -188,4 +194,12 @@ const useS = makeStyles((c) => ({
   weeklyMetrics: { flex: 1, gap: spacing.md }, metricLabel: { color: c.muted, fontSize: 12, fontWeight: "700" }, metricValue: { color: c.onSurface, fontSize: 18, fontWeight: "900", marginTop: 3 }, metricSmall: { color: c.muted, fontSize: 11, fontWeight: "600" },
   reportFooter: { height: 1, backgroundColor: c.border }, reportLink: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   activityModal: { flex: 1, backgroundColor: c.surface },
+  topActivityCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderColor: c.brandPrimary },
+  activityHero: { padding: spacing.md, paddingTop: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  activityHeroIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF33" },
+  activityHeroCopy: { flex: 1, gap: 2 }, activityEyebrow: { color: "#FFFFFFB8", fontSize: 13, fontWeight: "700" }, activityHeroTitle: { color: "#FFFFFF", fontSize: 22, fontWeight: "900" }, activityHeroDate: { color: "#FFFFFFD9", fontSize: 13 },
+  activityClose: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF2B" },
+  activityScroll: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }, activitySectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  activityChoices: { gap: spacing.sm }, activityChoice: { minHeight: 58, borderRadius: radius.md, padding: spacing.sm, flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border }, activityChoiceSelected: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary }, activityChoiceIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: c.brandTertiary }, activityChoiceIconSelected: { backgroundColor: "#FFFFFF33" }, activityChoiceLabel: { flex: 1, color: c.onSurface, fontSize: 16, fontWeight: "700" }, activityChoiceLabelSelected: { color: c.onBrandPrimary }, activityChoiceSpacer: { width: 18 },
+  activityDetailsCard: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border }, activityDetailsTitle: { flexDirection: "row", alignItems: "center", gap: spacing.sm }, activityDetailsIcon: { width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: c.brandTertiary }, activityInputRow: { flexDirection: "row", gap: spacing.sm }, activityInputCell: { flex: 1 }, activityBottom: { padding: spacing.md, paddingBottom: spacing.lg, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface },
 }));

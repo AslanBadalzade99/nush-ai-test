@@ -19,7 +19,7 @@ import { makeStyles, setColorScheme, spacing, useTheme } from "@/src/theme";
 import { Btn, Card, Chip, Field, Header, Ionicons, toast, useText, Wrap } from "@/src/ui";
 
 export default function Profile() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { user, setUser, logout, refresh } = useAuth();
   const { colors, preference } = useTheme();
   const insets = useSafeAreaInsets();
@@ -129,6 +129,7 @@ export default function Profile() {
           {row("chatbubbles-outline", t.assistant, () => router.push("/assistant"), "profile-assistant")}
           {row("notifications-outline", t.reminders, () => router.push("/reminders"), "profile-reminders")}
           {row("book-outline", t.recipe_library, () => router.push("/recipes"), "profile-recipes")}
+          {row("sparkles-outline", lang === "ru" ? "Что нового?" : lang === "az" ? "Nə yenidir?" : "What’s new?", () => router.push("/whats-new"), "profile-whats-new")}
           {row("cart-outline", t.shopping_list, () => router.push("/shopping"), "profile-shopping")}
           {row("download-outline", t.export_data, () => exportData().catch(() => toast(t.error)), "profile-export")}
           {row("document-text-outline", t.privacy, () => WebBrowser.openBrowserAsync("https://nush.az/privacy"), "profile-privacy")}
