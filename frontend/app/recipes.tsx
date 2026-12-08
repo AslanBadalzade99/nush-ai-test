@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Image, ImageBackground, Modal, Pressable, ScrollView, Text, View, type ImageStyle } from "react-native";
+import { ActivityIndicator, ImageBackground, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, api, todayBaku } from "@/src/api";
@@ -9,7 +9,6 @@ import { addMeal, defaultMealType } from "@/src/data";
 import { localizePieceUnit, useI18n } from "@/src/i18n";
 import { queryClient } from "@/src/query-client";
 import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
-import { recipeImages } from "@/src/recipe-images";
 import { Btn, Card, Chip, Field, Header, Ionicons, toast, useText, Wrap } from "@/src/ui";
 
 const CATEGORIES = [
@@ -129,7 +128,6 @@ export default function Recipes() {
         <View style={s.resultsHead}><Text style={tx.h3}>{t.recipe_library}</Text><Text style={tx.muted}>{filteredRecipes.length}</Text></View>
         {list.isLoading ? <ActivityIndicator color={colors.brandPrimary} /> : list.isError ? <Card style={{ alignItems: "center", gap: spacing.sm }}><Text style={tx.muted}>{list.error instanceof ApiError && list.error.status === 0 ? t.network : list.error.message}</Text><Btn title={t.retry} variant="secondary" onPress={() => { void list.refetch(); }} /></Card> : filteredRecipes.length === 0 ? <Card><Text style={tx.muted}>—</Text></Card> : filteredRecipes.map((r: any) => (
           <Card key={r.id} testID={`recipe-${r.id}`} style={{ gap: spacing.sm }}>
-            {(recipeImages[r.id] || r.image_url) ? <Image source={recipeImages[r.id] ?? { uri: r.image_url }} style={s.recipeImage as ImageStyle} resizeMode="cover" /> : null}
             <Pressable onPress={() => setOpen(open === r.id ? null : r.id)} style={s.recipeTop}>
               <View style={{ flex: 1 }}><Text style={tx.h3}>{r[`title_${lang}`]}</Text><Text style={s.recipeMeta}>{r.prep_min} {t.minutes} · {Math.round(r.kcal)} {t.kcal} · ~{r.cost_azn} ₼</Text>
                 <View style={s.macroRow}><Text style={s.macroP}>P {r.protein}g</Text><Text style={s.macroC}>C {r.carbs}g</Text><Text style={s.macroF}>F {r.fat}g</Text></View><Text style={[tx.muted, { color: colors.warning }]}>{t.estimated}</Text></View>
@@ -165,7 +163,7 @@ export default function Recipes() {
 }
 
 const useS = makeStyles((c) => ({
-  root: { flex: 1, backgroundColor: c.surface }, sectionTitle: { marginHorizontal: spacing.md, marginTop: spacing.sm }, recipeImage: { width: "100%", height: 190, borderRadius: 20, marginBottom: spacing.sm, backgroundColor: c.surfaceTertiary },
+  root: { flex: 1, backgroundColor: c.surface }, sectionTitle: { marginHorizontal: spacing.md, marginTop: spacing.sm },
   horizontal: { gap: spacing.sm, paddingHorizontal: spacing.md }, category: { width: 145, height: 118, borderRadius: 24, overflow: "hidden", backgroundColor: c.surfaceSecondary, borderWidth: 2, borderColor: "transparent" }, categoryImageWrap: { flex: 1 }, categoryImage: { borderRadius: 22 }, categoryShade: { flex: 1, justifyContent: "flex-end", padding: spacing.sm, backgroundColor: "rgba(0,0,0,.28)" }, categoryEmoji: { fontSize: 24 }, categoryLabel: { color: "#FFF", fontSize: 14, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4 }, selected: { borderColor: c.brandPrimary, backgroundColor: c.brandTertiary },
   mealTile: { width: 102, height: 98, borderRadius: 22, alignItems: "center", justifyContent: "center", gap: spacing.xs, backgroundColor: c.surfaceSecondary, borderWidth: 2, borderColor: "transparent" }, mealEmoji: { fontSize: 30 }, mealName: { color: c.onSurface, fontSize: 13, fontWeight: "700" },
   collectionCard: { width: 260, height: 172, borderRadius: 28, overflow: "hidden", justifyContent: "flex-end" }, collectionImage: { borderRadius: 28 }, collectionShade: { flex: 1, justifyContent: "flex-end", padding: spacing.md, backgroundColor: "rgba(0,0,0,.27)" }, collectionLabel: { color: "#FFF", fontSize: 18, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4 },
