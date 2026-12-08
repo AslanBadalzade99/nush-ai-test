@@ -26,14 +26,17 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
   const s = useS();
   const tx = useText();
   const [g, setG] = useState(String(food.serving_g || 100));
+  const [unit, setUnit] = useState<"g" | "cup" | "piece" | "oz">("g");
   const [meal, setMeal] = useState(initialMeal);
   const [saving, setSaving] = useState(false);
-  const f = (+g || 0) / 100;
+  const unitFactor = unit === "cup" ? (Number(food.cup_g) || 240) : unit === "piece" ? (Number(food.piece_g) || Number(food.serving_g) || 100) : unit === "oz" ? 28.35 : 1;
+  const grams = unit === "g" ? (+g || 0) : (+g || 0) * unitFactor;
+  const f = grams / 100;
   const save = async () => {
     if (saving) return;
     setSaving(true);
     try {
-      await addMeal({ name: foodName(food), name_az: food.name_az, name_ru: food.name_ru, name_en: food.name_en, grams: +g, kcal: food.kcal * f, protein: food.protein * f, carbs: food.carbs * f, fat: food.fat * f, fibre: (food.fibre || 0) * f, meal_type: meal, food_id: food.id, category: food.category, source: food.barcode ? "barcode" : "database", date: date || todayBaku() });
+      await addMeal({ name: foodName(food), name_az: food.name_az, name_ru: food.name_ru, name_en: food.name_en, grams, kcal: food.kcal * f, protein: food.protein * f, carbs: food.carbs * f, fat: food.fat * f, fibre: (food.fibre || 0) * f, meal_type: meal, food_id: food.id, category: food.category, source: food.barcode ? "barcode" : "database", date: date || todayBaku() });
       toast(t.added); onDone();
     } catch { toast(t.error); }
     finally { setSaving(false); }
@@ -43,8 +46,9 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
       <Text style={tx.h2}>{foodName(food)}</Text>
       {food.brand ? <Text style={tx.muted}>{food.brand}</Text> : null}
       <Text style={tx.muted}>{food.verified ? `✓ ${t.verified}` : t.estimated} · {food.source}</Text>
-      <Field testID="portion-grams" label={t.portion} keyboardType="decimal-pad" value={g} onChangeText={setG} />
-      <Text testID="portion-kcal" style={tx.h3}>{Math.round(food.kcal * f)} {t.kcal} · P{Math.round(food.protein * f)} C{Math.round(food.carbs * f)} F{Math.round(food.fat * f)}</Text>
+      <Wrap>{(["g", "cup", "piece", "oz"] as const).map((value) => <Chip key={value} testID={`portion-unit-${value}`} label={value === "g" ? "grams" : value === "cup" ? "cups" : value === "piece" ? "pieces" : "oz"} active={unit === value} onPress={() => setUnit(value)} />)}</Wrap>
+      <Field testID="portion-grams" label={unit === "g" ? t.portion : `Amount (${unit})`} keyboardType="decimal-pad" value={g} onChangeText={setG} />
+      <Text testID="portion-kcal" style={tx.h3}>{Math.round(food.kcal * f)} {t.kcal} · {Math.round(grams)} g · P{Math.round(food.protein * f)} C{Math.round(food.carbs * f)} F{Math.round(food.fat * f)}</Text>
       {food.ingredients ? <Text style={tx.muted}>{t.ingredients}: {food.ingredients}</Text> : null}
       {food.allergens?.length ? <Text style={tx.muted}>{t.allergies}: {food.allergens.join(", ")}</Text> : null}
       <Wrap>{(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => <Chip key={m} testID={`portion-meal-${m}`} label={t[m]} active={meal === m} onPress={() => setMeal(m)} />)}</Wrap>
