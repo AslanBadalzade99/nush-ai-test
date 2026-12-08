@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -53,6 +53,10 @@ export default function Diary() {
   const dateLabel = new Date(`${date}T12:00:00Z`).toLocaleDateString(lang, { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
   const del = async (id: string) => { await api(`/meals/${id}`, { method: "DELETE" }); refreshDiary(); };
+  const shareMeal = async (meal: any) => {
+    const name = meal[`name_${lang}`] || meal.name;
+    await Share.share({ message: `${name}\n${Math.round(meal.kcal || 0)} ${t.kcal} · ${t.protein}: ${Math.round(meal.protein || 0)} ${t.g} · ${t.carbs}: ${Math.round(meal.carbs || 0)} ${t.g} · ${t.fat}: ${Math.round(meal.fat || 0)} ${t.g}` });
+  };
   const addWater = async () => {
     if (!+water) return;
     const ml = +water;
@@ -131,6 +135,7 @@ export default function Diary() {
             {expanded ? items.map((it: any) => <View key={it.id} testID={`diary-meal-${it.id}`} style={s.item}>
               <View style={{ flex: 1 }}><Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text><Text style={tx.muted}>{Math.round(it.grams)} {t.g} · {Math.round(it.kcal)} {t.kcal}</Text><Text style={tx.muted}>{t.protein}: {Math.round(it.protein)} {t.g} · {t.carbs}: {Math.round(it.carbs)} {t.g} · {t.fat}: {Math.round(it.fat)} {t.g}</Text></View>
               <View style={s.mealActions}>
+                <Pressable testID={`diary-share-${it.id}`} accessibilityRole="button" accessibilityLabel={lang === "ru" ? "Поделиться" : "Share meal"} onPress={() => { void shareMeal(it); }} hitSlop={8} style={s.mealAction}><Ionicons name="share-social-outline" size={19} color={colors.brandPrimary} /></Pressable>
                 <Pressable testID={`diary-edit-${it.id}`} accessibilityRole="button" accessibilityLabel={t.edit_meal} onPress={() => router.push({ pathname: "/add-food", params: { mealId: it.id, date, meal: it.meal_type, manual: "1" } })} hitSlop={8} style={s.mealAction}><Ionicons name="create-outline" size={19} color={colors.brandPrimary} /></Pressable>
                 <Pressable testID={`diary-delete-${it.id}`} accessibilityRole="button" accessibilityLabel={t.delete} onPress={() => del(it.id)} hitSlop={8} style={s.mealAction}><Ionicons name="trash-outline" size={19} color={colors.error} /></Pressable>
               </View>
