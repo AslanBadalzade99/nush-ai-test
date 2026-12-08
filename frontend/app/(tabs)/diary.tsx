@@ -45,6 +45,10 @@ export default function Diary() {
   const activityTotals = activities.reduce((total: { kcal: number; steps: number; minutes: number }, item: any) => ({
     kcal: total.kcal + (item.kcal_estimate || 0), steps: total.steps + (item.steps || 0), minutes: total.minutes + (item.minutes || 0),
   }), { kcal: 0, steps: 0, minutes: 0 });
+  const meals = data?.meals ?? [];
+  const ringSteps = report.data?.current?.steps_avg ?? activityTotals.steps;
+  const ringSessions = report.data?.current?.active_sessions ?? activities.length;
+  const ringMealDays = report.data?.current?.meal_days ?? (meals.length ? 1 : 0);
   const dateLabel = new Date(`${date}T12:00:00Z`).toLocaleDateString(lang, { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
   const del = async (id: string) => { await api(`/meals/${id}`, { method: "DELETE" }); refreshDiary(); };
@@ -87,25 +91,25 @@ export default function Diary() {
           <View style={s.weeklyHeading}><Text style={tx.h3}>{lang === "ru" ? "Кольца прогресса" : lang === "az" ? "İrəliləyiş halqaları" : "Progress rings"}</Text><Text style={tx.muted}>{report.data ? `${report.data.start.slice(5)}–${report.data.end.slice(5)}` : ""}</Text></View>
           <View style={s.weeklyRingsRow}>
             <View style={s.nestedRings}>
-              <Ring size={184} stroke={13} progress={(report.data?.current?.steps_avg ?? 0) / 10000} color={colors.fat} track={colors.surfaceTertiary} />
-              <View style={s.ringMiddle}><Ring size={138} stroke={12} progress={(report.data?.current?.active_sessions ?? 0) / 3} color={colors.info} track={colors.surfaceTertiary} /></View>
-              <View style={s.ringInner}><Ring size={92} stroke={11} progress={(report.data?.current?.meal_days ?? 0) / Math.max(1, report.data?.elapsed ?? 1)} color={colors.brandSecondary} track={colors.surfaceTertiary} /></View>
+              <Ring size={184} stroke={13} progress={ringSteps / 10000} color={colors.fat} track={colors.surfaceTertiary} />
+              <View style={s.ringMiddle}><Ring size={138} stroke={12} progress={ringSessions / 3} color={colors.info} track={colors.surfaceTertiary} /></View>
+              <View style={s.ringInner}><Ring size={92} stroke={11} progress={ringMealDays / Math.max(1, report.data?.elapsed ?? 1)} color={colors.brandSecondary} track={colors.surfaceTertiary} /></View>
             </View>
             <View style={s.weeklyMetrics}>
-              <View><Text style={s.metricLabel}><Text style={{ color: colors.fat }}>●</Text>  {lang === "ru" ? "Шаги" : lang === "az" ? "Addımlar" : "Steps"}</Text><Text style={s.metricValue}>{(report.data?.current?.steps_avg ?? 0).toLocaleString(lang)} <Text style={s.metricSmall}>{lang === "ru" ? "в день" : lang === "az" ? "gündə" : "per day"}</Text></Text></View>
-              <View><Text style={s.metricLabel}><Text style={{ color: colors.info }}>●</Text>  {lang === "ru" ? "Активность" : lang === "az" ? "Fəallıq" : "Activity"}</Text><Text style={s.metricValue}>{report.data?.current?.active_sessions ?? 0}<Text style={s.metricSmall}> / 3 {lang === "ru" ? "занятий" : lang === "az" ? "məşq" : "sessions"}</Text></Text></View>
-              <View><Text style={s.metricLabel}><Text style={{ color: colors.brandSecondary }}>●</Text>  {lang === "ru" ? "Питание" : lang === "az" ? "Qidalanma" : "Nutrition"}</Text><Text style={s.metricValue}>{report.data?.current?.meal_days ?? 0}<Text style={s.metricSmall}> / {report.data?.elapsed ?? 0} {lang === "ru" ? "дней внесено" : lang === "az" ? "gün qeyd olunub" : "days logged"}</Text></Text></View>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.fat }}>●</Text>  {lang === "ru" ? "Шаги" : lang === "az" ? "Addımlar" : "Steps"}</Text><Text style={s.metricValue}>{ringSteps.toLocaleString(lang)} <Text style={s.metricSmall}>{lang === "ru" ? "в день" : lang === "az" ? "gündə" : "per day"}</Text></Text></View>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.info }}>●</Text>  {lang === "ru" ? "Активность" : lang === "az" ? "Fəallıq" : "Activity"}</Text><Text style={s.metricValue}>{ringSessions}<Text style={s.metricSmall}> / 3 {lang === "ru" ? "занятий" : lang === "az" ? "məşq" : "sessions"}</Text></Text></View>
+              <View><Text style={s.metricLabel}><Text style={{ color: colors.brandSecondary }}>●</Text>  {lang === "ru" ? "Питание" : lang === "az" ? "Qidalanma" : "Nutrition"}</Text><Text style={s.metricValue}>{ringMealDays}<Text style={s.metricSmall}> / {report.data?.elapsed ?? 1} {lang === "ru" ? "дней внесено" : lang === "az" ? "gün qeyd olunub" : "days logged"}</Text></Text></View>
             </View>
+          </View>
+          <View style={s.progressDetails}>
+            <Text style={tx.h3}>{lang === "ru" ? "Сегодня" : lang === "az" ? "Bu gün" : "Today"}</Text>
+            <Text style={tx.body}>{Math.round(data?.totals?.kcal ?? 0)} {t.kcal} · {t.protein}: {Math.round(data?.totals?.protein ?? 0)} {t.g} · {t.carbs}: {Math.round(data?.totals?.carbs ?? 0)} {t.g} · {t.water}: {((data?.water_ml ?? 0) / 1000).toFixed(2)} L</Text>
           </View>
           <View style={s.reportFooter} />
           <Pressable testID="diary-read-weekly-report" accessibilityRole="button" onPress={() => router.push("/weekly-report")} style={s.reportLink}>
             <Text style={[tx.body, { fontWeight: "700" }]}>{lang === "ru" ? "Разбор недели" : lang === "az" ? "Həftəlik icmal" : "Weekly review"} · {report.data ? 3 : 0} {lang === "ru" ? "вывода" : lang === "az" ? "nəticə" : "insights"}</Text>
             <Text style={[tx.body, { color: colors.info }]}>{lang === "ru" ? "Читать" : lang === "az" ? "Oxu" : "Read"}  ›</Text>
           </Pressable>
-        </Card>
-        <Card testID="diary-totals">
-          <Text style={tx.h2}>{Math.round(data?.totals?.kcal ?? 0)} / {data?.targets?.calories} {t.kcal}</Text>
-          <Text style={tx.muted}>{t.protein} {data?.totals?.protein ?? 0}g · {t.carbs} {data?.totals?.carbs ?? 0}g · {t.fat} {data?.totals?.fat ?? 0}g · {t.fibre} {data?.totals?.fibre ?? 0}g</Text>
         </Card>
         {!(data?.meals ?? []).length ? <Card testID="diary-empty" style={s.empty}>
           <NushMascot size={82} />
@@ -132,27 +136,6 @@ export default function Diary() {
             </View>) : null}
           </Card>;
         })}
-        <Card style={{ gap: spacing.sm }}>
-          <Text style={tx.h3}>{t.water}: {((data?.water_ml ?? 0) / 1000).toFixed(2)} L</Text>
-          <View style={s.inline}>
-            <View style={{ flex: 1 }}><Field testID="diary-water-input" placeholder={t.water_custom} keyboardType="number-pad" value={water} onChangeText={setWater} /></View>
-            <Btn testID="diary-water-add" title={t.add} onPress={addWater} />
-          </View>
-        </Card>
-        <Card testID="diary-activity" style={{ gap: spacing.sm }}>
-          <View style={s.between}><Text style={tx.h3}>{t.activity_today}</Text><Text style={tx.muted}>{dateLabel}</Text></View>
-          <View style={s.rings}>
-            {[[t.activity_kcal, activityTotals.kcal, 500, colors.fat, t.kcal], [t.steps_goal, activityTotals.steps, 10000, colors.protein, t.steps], [t.movement_goal, activityTotals.minutes, 30, colors.brandSecondary, t.minutes]].map(([label, value, goal, color, unit]) => (
-              <View key={String(label)} style={s.ringItem}>
-                <Ring size={72} stroke={7} progress={Number(value) / Number(goal)} color={String(color)} track={colors.surfaceTertiary}><Text style={s.ringValue}>{Math.round(Number(value))}</Text></Ring>
-                <Text style={s.ringLabel}>{String(label)}</Text><Text style={tx.muted}>{String(unit)}</Text>
-              </View>
-            ))}
-          </View>
-          {activities.length ? <Pressable testID="diary-toggle-activities" accessibilityRole="button" accessibilityState={{ expanded: showActivities }} onPress={() => setShowActivities((value) => !value)} style={s.activityDisclosure}><Text style={[tx.body, { fontWeight: "700" }]}>{showActivities ? t.hide_activities : `${t.show_activities} · ${activities.length}`}</Text><Ionicons name={showActivities ? "chevron-up" : "chevron-down"} size={18} color={colors.brandPrimary} /></Pressable> : <Text style={tx.muted}>{t.no_activity_today}</Text>}
-          {showActivities ? activities.map((activity: any) => <View key={activity.id} style={s.activityRow}><Ionicons name="walk-outline" size={18} color={colors.brandPrimary} /><View style={{ flex: 1 }}><Text style={tx.body}>{(t as any)[activity.type] ?? activity.type}</Text><Text style={tx.muted}>{activity.minutes} {t.minutes}{activity.steps ? ` · ${activity.steps} ${t.steps}` : ""}{activity.distance_km ? ` · ${activity.distance_km} km` : ""} · ~{activity.kcal_estimate} {t.kcal}</Text></View></View>) : null}
-          <Text style={tx.muted}>{t.log_activity}</Text>
-        </Card>
       </KeyboardAwareScrollView>
       <Modal visible={showActivity} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowActivity(false)}>
         <View style={s.activityModal}>
@@ -193,6 +176,7 @@ const useS = makeStyles((c) => ({
   nestedRings: { width: 184, height: 184, justifyContent: "center", alignItems: "center" }, ringMiddle: { position: "absolute" }, ringInner: { position: "absolute" },
   weeklyMetrics: { flex: 1, gap: spacing.md }, metricLabel: { color: c.muted, fontSize: 12, fontWeight: "700" }, metricValue: { color: c.onSurface, fontSize: 18, fontWeight: "900", marginTop: 3 }, metricSmall: { color: c.muted, fontSize: 11, fontWeight: "600" },
   reportFooter: { height: 1, backgroundColor: c.border }, reportLink: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  progressDetails: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceTertiary },
   activityModal: { flex: 1, backgroundColor: c.surface },
   topActivityCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderColor: c.brandPrimary },
   activityHero: { padding: spacing.md, paddingTop: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md },

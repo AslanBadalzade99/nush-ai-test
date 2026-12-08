@@ -390,8 +390,7 @@ export default function Home() {
             </View>
             {items.map((it: any) => (
               <View key={it.id} style={s.item}>
-                <Text style={[tx.body, { flex: 1 }]} numberOfLines={1}>{it.name}</Text>
-                <Text style={tx.muted}>P{Math.round(it.protein)} C{Math.round(it.carbs)} F{Math.round(it.fat)} · {Math.round(it.kcal)}</Text>
+                <View style={{ flex: 1, gap: 2 }}><Text style={tx.h3} numberOfLines={1}>{it[`name_${lang}`] || it.name}</Text><Text style={tx.muted}>{Math.round(it.grams || 0)} {t.g} · {Math.round(it.kcal)} {t.kcal}</Text><Text style={tx.muted}>{t.protein}: {Math.round(it.protein)} {t.g} · {t.carbs}: {Math.round(it.carbs)} {t.g} · {t.fat}: {Math.round(it.fat)} {t.g}</Text></View>
               </View>
             ))}
           </Card>

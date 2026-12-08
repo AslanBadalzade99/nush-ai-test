@@ -27,12 +27,16 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
   const tx = useText();
   const [g, setG] = useState(String(food.serving_g || 100));
   const [meal, setMeal] = useState(initialMeal);
+  const [saving, setSaving] = useState(false);
   const f = (+g || 0) / 100;
   const save = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
       await addMeal({ name: foodName(food), name_az: food.name_az, name_ru: food.name_ru, name_en: food.name_en, grams: +g, kcal: food.kcal * f, protein: food.protein * f, carbs: food.carbs * f, fat: food.fat * f, fibre: (food.fibre || 0) * f, meal_type: meal, food_id: food.id, category: food.category, source: food.barcode ? "barcode" : "database", date: date || todayBaku() });
       toast(t.added); onDone();
     } catch { toast(t.error); }
+    finally { setSaving(false); }
   };
   return (
     <Card testID="portion-panel" style={{ gap: spacing.sm }}>
@@ -44,7 +48,7 @@ export function PortionPanel({ food, initialMeal, date, onDone }: { food: any; i
       {food.ingredients ? <Text style={tx.muted}>{t.ingredients}: {food.ingredients}</Text> : null}
       {food.allergens?.length ? <Text style={tx.muted}>{t.allergies}: {food.allergens.join(", ")}</Text> : null}
       <Wrap>{(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => <Chip key={m} testID={`portion-meal-${m}`} label={t[m]} active={meal === m} onPress={() => setMeal(m)} />)}</Wrap>
-      <Btn testID="portion-save" title={t.add_to_diary} onPress={save} />
+      <Btn testID="portion-save" title={t.add_to_diary} loading={saving} disabled={saving} onPress={save} />
     </Card>
   );
 }
