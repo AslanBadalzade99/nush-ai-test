@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "./auth";
 import { storage } from "./utils/storage";
 
-export type Lang = "az" | "ru" | "en";
-export const localizePieceUnit = (qty: string, lang: Lang) => String(qty ?? "").replace(/əd(?:əd)?\.?/gi, { az: "əd.", ru: "шт.", en: "pcs" }[lang]);
+export type Lang = "az" | "ru" | "en" | "es" | "fr" | "de" | "it" | "tr" | "ar" | "pl";
+export const localizePieceUnit = (qty: string, lang: Lang) => String(qty ?? "").replace(/əd(?:əd)?\.?/gi, { az: "əd.", ru: "шт.", en: "pcs", es: "uds.", fr: "pcs", de: "Stk.", it: "pz", tr: "adet", ar: "قطعة", pl: "szt." }[lang] || "pcs");
 
 const S = {
   az: {
@@ -199,6 +199,8 @@ S.ru = {
 };
 
 export type Strings = typeof S.az;
+const catalogs = S as unknown as Record<Lang, Strings>;
+for (const language of ["es", "fr", "de", "it", "tr", "ar", "pl"] as const) catalogs[language] = S.en as Strings;
 
 let guestLang: Lang = "az";
 const listeners = new Set<(l: Lang) => void>();
@@ -217,7 +219,7 @@ export function useI18n() {
     return () => void listeners.delete(setG);
   }, []);
   const lang: Lang = (user?.language as Lang) || g;
-  const t = S[lang] as Strings;
+  const t = catalogs[lang] || S.en;
   const foodName = (f: any) => f?.[`name_${lang}`] || f?.name_az || f?.name || "";
   return { t, lang, foodName };
 }
