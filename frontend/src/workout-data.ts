@@ -26,7 +26,7 @@ export const workoutCopy = {
 
 export type WorkoutGroup = "full" | "chest" | "back" | "shoulders" | "arms" | "legs" | "core";
 export type WorkoutLevel = "beginner" | "intermediate" | "advanced" | "enthusiast" | "expert";
-export type WorkoutExercise = { id: string; name: Record<Lang, string>; group: WorkoutGroup; level: WorkoutLevel; sets: number; reps: string; search: string; equipment: Record<Lang, string> };
+export type WorkoutExercise = { id: string; name: Partial<Record<Lang, string>>; group: WorkoutGroup; level: WorkoutLevel; sets: number; reps: string; search: string; equipment: Partial<Record<Lang, string>> };
 
 export const workoutExercises: WorkoutExercise[] = [
   { id: "squat", name: { az: "Oturub-qalxma", ru: "Приседания", en: "Bodyweight squat" }, group: "legs", level: "beginner", sets: 2, reps: "8–10", search: "squat", equipment: { az: "Bədən çəkisi", ru: "Свой вес", en: "Bodyweight" } },
@@ -41,4 +41,4 @@ export const workoutExercises: WorkoutExercise[] = [
   { id: "wall-pushup", name: { az: "Divara jim", ru: "Отжимания от стены", en: "Wall push-up" }, group: "chest", level: "beginner", sets: 2, reps: "8–12", search: "wall push-up", equipment: { az: "Bədən çəkisi", ru: "Свой вес", en: "Bodyweight" } },
 ];
 
-export const workoutText = (lang: Lang) => workoutCopy[lang];
+export const workoutText = (lang: Lang) => workoutCopy[lang as "az" | "ru" | "en"] || workoutCopy.en;
