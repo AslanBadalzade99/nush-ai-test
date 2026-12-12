@@ -15,7 +15,7 @@ export const DEFAULT_REMINDERS: Reminders = {
   evening: { enabled: true, hour: 21, minute: 0 },
 };
 
-const TEXT: Record<Lang, Record<ReminderKey, [string, string]>> = {
+const TEXT: Partial<Record<Lang, Record<ReminderKey, [string, string]>>> = {
   az: {
     breakfast: ["Sabahın xeyir! ☀️", "Günə səhər yeməyini planlamaqla başla."],
     lunch: ["Nahar vaxtı", "Naharını qeyd etmisən?"],
@@ -73,7 +73,7 @@ export async function applyReminders(r: Reminders, lang: Lang) {
   }
   for (const k of Object.keys(r) as ReminderKey[]) {
     if (!r[k].enabled) continue;
-    const [title, body] = TEXT[lang][k];
+    const [title, body] = (TEXT[lang] || TEXT.en!)[k];
     await Notifications.scheduleNotificationAsync({
       content: { title, body },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: r[k].hour, minute: r[k].minute, channelId: "reminders" },
