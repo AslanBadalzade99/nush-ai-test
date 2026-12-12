@@ -1413,11 +1413,15 @@ async def delete_account(user: dict = Depends(current_user)):
 
 class FeedbackIn(BaseModel):
     message: str = Field(min_length=3, max_length=2000)
+    food_id: Optional[str] = Field(default=None, max_length=160)
+    photo_base64: Optional[str] = Field(default=None, max_length=5_500_000)
 
 
 @api.post("/feedback")
 async def feedback(body: FeedbackIn, user: dict = Depends(current_user)):
-    await db.feedback_reports.insert_one({"id": new_id(), "user_id": user["user_id"], "message": body.message, "status": "open", "created_at": now().isoformat()})
+    report = {"id": new_id(), "user_id": user["user_id"], "message": body.message, "food_id": body.food_id,
+              "photo_base64": body.photo_base64, "status": "open", "created_at": now().isoformat()}
+    await db.feedback_reports.insert_one(report)
     return {"ok": True}
 
 
