@@ -77,7 +77,7 @@ export default function Onboarding({ edit }: { edit?: boolean }) {
             <Text style={tx.h3}>{t.country}</Text>
             <Wrap><Chip testID="ob-country-az" label="Azərbaycan" active onPress={() => {}} /></Wrap>
             <Text style={tx.h3}>{t.language}</Text>
-            <Wrap>{(["az", "ru", "en"] as Lang[]).map((l) => <Chip key={l} testID={`ob-lang-${l}`} label={{ az: "Azərbaycanca", ru: "Русский", en: "English" }[l]} active={f.language === l} onPress={() => { set("language", l); if (user) setUser({ ...user, language: l }); }} />)}</Wrap>
+            <Wrap>{(["az", "ru", "en", "es", "fr", "de", "it", "tr", "ar", "pl"] as Lang[]).map((l) => <Chip key={l} testID={`ob-lang-${l}`} label={{ az: "Azərbaycanca", ru: "Русский", en: "English", es: "Español", fr: "Français", de: "Deutsch", it: "Italiano", tr: "Türkçe", ar: "العربية", pl: "Polski" }[l] || l} active={f.language === l} onPress={() => { set("language", l); if (user) setUser({ ...user, language: l }); }} />)}</Wrap>
             <Text style={tx.muted}>{t.profile_step_hint}</Text>
             <Btn testID="ob-next-0" title={t.next} disabled={!valid0} onPress={() => setStep(1)} />
           </>
