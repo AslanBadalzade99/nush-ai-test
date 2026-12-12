@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 
 import { api, setToken, setUnauthorizedHandler } from "./api";
 import { storage } from "./utils/storage";
+import type { Lang } from "./i18n";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -15,7 +16,7 @@ export type User = {
   name: string;
   picture?: string | null;
   role: string;
-  language: "az" | "ru" | "en";
+  language: Lang;
   profile: any | null;
   targets: any | null;
   referral_code?: string;
