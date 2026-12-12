@@ -119,7 +119,7 @@ export default function Profile() {
         </Card>
         <Card style={{ gap: spacing.sm }}>
           <Text style={tx.h3}>{t.language}</Text>
-          <Wrap>{(["az", "ru", "en"] as Lang[]).map((l) => <Chip key={l} testID={`profile-lang-${l}`} label={{ az: "Azərbaycanca", ru: "Русский", en: "English" }[l]} active={user?.language === l} onPress={() => setLang(l)} />)}</Wrap>
+          <Wrap>{(["az", "ru", "en", "es", "fr", "de", "it", "tr", "ar", "pl"] as Lang[]).map((l) => <Chip key={l} testID={`profile-lang-${l}`} label={{ az: "Azərbaycanca", ru: "Русский", en: "English", es: "Español", fr: "Français", de: "Deutsch", it: "Italiano", tr: "Türkçe", ar: "العربية", pl: "Polski" }[l] || l} active={user?.language === l} onPress={() => setLang(l)} />)}</Wrap>
           <Text style={tx.h3}>{t.dark_mode}</Text>
           <Wrap>{([["system", null], ["light", "light"], ["dark", "dark"]] as const).map(([k, v]) => <Chip key={k} testID={`theme-${k}`} label={t[k]} active={preference === (v ?? "system")} onPress={() => setColorScheme(v)} />)}</Wrap>
         </Card>
