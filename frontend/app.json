@@ -54,6 +54,13 @@
         }
       ],
       "expo-sharing",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to use the microphone for meal entry.",
+          "speechRecognitionPermission": "Allow $(PRODUCT_NAME) to recognize your meal description."
+        }
+      ],
       "expo-notifications",
       "expo-apple-authentication"
     ],
