@@ -24,17 +24,18 @@ export default function Assistant() {
   const { isSubscribed } = useSubscription();
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const list = useRef<FlatList>(null);
 
   const send = async (text = msg) => {
     if (!text.trim() || busy) return;
     if (!isSubscribed && !boostActive(sub.data) && sub.data && sub.data.chats_used_today >= sub.data.config.free_chat_daily) { toast(t.limit_reached); return router.push("/paywall"); }
-    setMsg(""); setBusy(true);
+    setMsg(""); setBusy(true); setError("");
     await queryClient.cancelQueries({ queryKey: ["chat"] });
     queryClient.setQueryData(["chat"], (old: any[] = []) => [...old, { id: `tmp${Date.now()}`, role: "user", content: text }]);
     try { await api("/ai/chat", { body: { message: text } }); }
     catch (e) {
-      if (e instanceof ApiError && e.status === 429) { toast(t.limit_reached); router.push("/paywall"); } else toast(t.error);
+      if (e instanceof ApiError && e.status === 429) { toast(t.limit_reached); router.push("/paywall"); } else { const detail = e instanceof ApiError ? e.detail : "NETWORK"; setError(detail === "TIMEOUT" ? "AI is taking too long. Try again." : detail === "NETWORK" ? "Could not reach the AI service." : detail); toast(t.error); }
     } finally { setBusy(false); hist.refetch(); sub.refetch(); }
   };
 
@@ -62,6 +63,7 @@ export default function Assistant() {
             </Text>
           </View>
         )} />
+      {error ? <Text testID="chat-error" style={[tx.muted, { color: colors.error, paddingHorizontal: spacing.md, paddingBottom: spacing.xs }]}>{error}</Text> : null}
       <KeyboardStickyView offset={{ opened: insets.bottom }}>
         <View style={[s.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
           <TextInput testID="chat-input" style={s.input} value={msg} onChangeText={setMsg} placeholder={t.ask_placeholder} placeholderTextColor={colors.muted} multiline />
