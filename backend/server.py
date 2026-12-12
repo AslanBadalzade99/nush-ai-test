@@ -1816,7 +1816,24 @@ async def admin_panel():
 
 
 app.include_router(api)
-app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# Keep the web app origins explicit. Safari can accept a wildcard preflight but
+# reject the credentialed POST that carries the user's Authorization header.
+_cors_origins = {
+    origin.strip().rstrip("/")
+    for origin in os.environ.get(
+        "CORS_ORIGINS",
+        "https://nush-ai-test-miniapp.onrender.com,http://localhost:8082,http://127.0.0.1:8082,http://localhost:8081,http://127.0.0.1:8081",
+    ).split(",")
+    if origin.strip()
+}
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=sorted(_cors_origins),
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 async def ensure_indexes() -> None:
