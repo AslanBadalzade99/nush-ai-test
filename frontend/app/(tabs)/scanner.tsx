@@ -35,6 +35,7 @@ export default function Scanner() {
   const [denied, setDenied] = useState(false);
   const [hint, setHint] = useState("");
   const [lastB64, setLastB64] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
 
   const analyse = async (b64: string, h = hint) => {
     setBusy(true); setRes(null);
@@ -77,6 +78,27 @@ export default function Scanner() {
       toast(t.added); setRes(null); setUri(null);
     } catch { toast(t.error); }
   };
+  const reportProduct = async () => {
+    if (reporting) return;
+    setReporting(true);
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.72 });
+      if (picked.canceled) return;
+      const image = await ImageManipulator.manipulateAsync(
+        picked.assets[0].uri,
+        [{ resize: { width: 1200 } }],
+        { compress: 0.72, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+      );
+      await api("/feedback", { body: {
+        message: `Food product report: ${res.food_name || "unknown product"}. Please check the nutrition data and package photo.`,
+        food_id: res.food_id || res.barcode || undefined,
+        photo_base64: image.base64,
+      }});
+      toast(t.feedback_sent);
+    } catch { toast(t.error); }
+    finally { setReporting(false); }
+  };
+
 
   return (
     <View style={s.root}>
@@ -140,6 +162,7 @@ export default function Scanner() {
             <Text style={[tx.muted, { fontStyle: "italic" }]}>{t.ai_disclaimer}</Text>
             <Wrap>{(["breakfast", "lunch", "dinner", "snack"] as const).map((m) => <Chip key={m} testID={`scan-meal-${m}`} label={t[m]} active={mealType === m} onPress={() => setMealType(m)} />)}</Wrap>
             <Btn testID="scan-save-button" title={t.confirm_save} onPress={save} />
+            <Btn testID="scan-report-product" title={t.submit_product} icon="flag-outline" variant="ghost" loading={reporting} disabled={reporting} onPress={() => { void reportProduct(); }} />
             <Btn testID="scan-cancel-button" title={t.cancel} variant="ghost" onPress={() => { setRes(null); setUri(null); }} />
           </Card>
         )}
