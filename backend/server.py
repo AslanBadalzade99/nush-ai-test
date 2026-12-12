@@ -1570,6 +1570,33 @@ async def fav_recipe(rid: str, user: dict = Depends(current_user)):
     return await toggle_fav(rid, user)
 
 
+class RecipeReviewIn(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    text: str = Field(default="", max_length=1000)
+
+
+@api.get("/recipes/{rid}/reviews")
+async def recipe_reviews(rid: str, user: dict = Depends(current_user)):
+    if not await db.recipes.find_one({"id": rid}):
+        raise HTTPException(404, "Recipe not found")
+    items = await db.recipe_reviews.find({"recipe_id": rid}, {"_id": 0}).sort("created_at", -1).limit(100).to_list(100)
+    ratings = [int(item.get("rating", 0)) for item in items if item.get("rating")]
+    mine_item = next((item for item in items if item.get("user_id") == user["user_id"]), None)
+    mine = {k: v for k, v in mine_item.items() if k != "user_id"} if mine_item else None
+    public = [{k: v for k, v in item.items() if k != "user_id"} for item in items]
+    return {"reviews": public, "count": len(ratings), "average": round(sum(ratings) / len(ratings), 1) if ratings else 0, "mine": mine}
+
+
+@api.post("/recipes/{rid}/reviews")
+async def add_recipe_review(rid: str, body: RecipeReviewIn, user: dict = Depends(current_user)):
+    if not await db.recipes.find_one({"id": rid}):
+        raise HTTPException(404, "Recipe not found")
+    doc = {"id": f"review_{new_id()[:10]}", "recipe_id": rid, "user_id": user["user_id"],
+           "rating": body.rating, "text": body.text.strip(), "created_at": now().isoformat()}
+    await db.recipe_reviews.update_one({"recipe_id": rid, "user_id": user["user_id"]}, {"$set": doc}, upsert=True)
+    return {k: v for k, v in doc.items() if k != "user_id"}
+
+
 class RecipeImportIn(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
 
