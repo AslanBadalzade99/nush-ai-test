@@ -159,7 +159,7 @@ export default function AddFood() {
     try { await requestMealEstimate(); toast(t.estimate_ready); }
     catch { setEstimateCurrent(false); toast(t.estimate_failed); }
   };
-  const li = { az: 0, ru: 1, en: 2 }[lang];
+  const li = ({ az: 0, ru: 1, en: 2, es: 2, fr: 2, de: 2, it: 2, tr: 2, ar: 2, pl: 2 } as Record<string, number>)[lang] ?? 2;
 
   if (manual)
     return (
