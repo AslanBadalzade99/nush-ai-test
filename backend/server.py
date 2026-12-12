@@ -434,7 +434,7 @@ class LangIn(BaseModel):
 
 @api.put("/language")
 async def set_language(body: LangIn, user: dict = Depends(current_user)):
-    if body.language not in ("az", "ru", "en"):
+    if body.language not in ("az", "ru", "en", "es", "fr", "de", "it", "tr", "ar", "pl"):
         raise HTTPException(400, "Unsupported language")
     await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"language": body.language, "profile.language": body.language}})
     return {"language": body.language}
@@ -977,11 +977,13 @@ async def get_subscription(user: dict = Depends(current_user)):
 
 
 # ---------------- AI ----------------
-LANG_NAME = {"az": "Azerbaijani", "ru": "Russian", "en": "English"}
+LANG_NAME = {"az": "Azerbaijani", "ru": "Russian", "en": "English", "es": "Spanish", "fr": "French", "de": "German", "it": "Italian", "tr": "Turkish", "ar": "Arabic", "pl": "Polish"}
 LANG_INSTRUCTIONS = {
     "Azerbaijani": "Write in natural Azerbaijani using the Latin alphabet. Keep ə, ı, ö, ü, ş, ç, ğ correct. Do not switch to Turkish, Russian or English unless the user asks.",
     "Russian": "Write naturally in Russian.",
     "English": "Write naturally in English.",
+    "Spanish": "Write naturally in Spanish.", "French": "Write naturally in French.", "German": "Write naturally in German.",
+    "Italian": "Write naturally in Italian.", "Turkish": "Write naturally in Turkish.", "Arabic": "Write naturally in Arabic.", "Polish": "Write naturally in Polish.",
 }
 
 
@@ -1800,14 +1802,10 @@ async def ensure_indexes() -> None:
 
 
 async def seed() -> None:
-    await db.meal_photos.delete_many({})
-    await db.meals.update_many({}, {"$unset": {"photo_url": "", "photo_data": "", "has_photo": ""}})
-    await db.foods.update_many({}, {"$unset": {"image_url": ""}})
     for f in FOODS:
-        await db.foods.update_one({"id": f["id"]}, {"$set": {**f, "status": "approved"}, "$unset": {"image_url": ""}}, upsert=True)
+        await db.foods.update_one({"id": f["id"]}, {"$set": {**f, "status": "approved"}}, upsert=True)
     for r in RECIPES:
         await db.recipes.update_one({"id": r["id"]}, {"$set": r, "$setOnInsert": {"published": True}}, upsert=True)
-    await db.config.update_one({"key": "subscription"}, {"$unset": {"products": "", "trial_days": "", "currency": ""}})
     if not await db.config.find_one({"key": "subscription"}):
         await db.config.insert_one(dict(DEFAULT_SUB_CONFIG))
     async for u in db.users.find({"referral_code": {"$exists": False}}, {"_id": 0, "user_id": 1}):
@@ -1864,3 +1862,4 @@ async def shutdown_db_client():
         await app.state.index_task
         await app.state.telegram_webhook_task
     client.close()
+
