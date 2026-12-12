@@ -823,12 +823,12 @@ async def weekly_report(user: dict = Depends(current_user)):
         water = await db.water_logs.find({"user_id": uid, "date": {"$in": days}}, {"_id": 0, "date": 1, "ml": 1}).to_list(5000)
         activity = await db.activity_logs.find({"user_id": uid, "date": {"$in": days}}, {"_id": 0, "date": 1, "steps": 1, "minutes": 1, "kcal_estimate": 1, "distance_km": 1}).to_list(5000)
         meal_days = {m["date"] for m in meals}
-        return {"days": len(days), "meal_days": len(meal_days), "kcal": round(sum(m.get("kcal", 0) for m in meals)),
-                "protein": round(sum(m.get("protein", 0) for m in meals)),
-                "water_ml": round(sum(w.get("ml", 0) for w in water)),
-                "steps": sum(a.get("steps", 0) for a in activity), "activity_minutes": sum(a.get("minutes", 0) for a in activity),
-                "activity_kcal": round(sum(a.get("kcal_estimate", 0) for a in activity)),
-                "distance_km": round(sum(a.get("distance_km", 0) for a in activity), 1),
+        return {"days": len(days), "meal_days": len(meal_days), "kcal": round(sum(float(m.get("kcal") or 0) for m in meals)),
+                "protein": round(sum(float(m.get("protein") or 0) for m in meals)),
+                "water_ml": round(sum(float(w.get("ml") or 0) for w in water)),
+                "steps": round(sum(float(a.get("steps") or 0) for a in activity)), "activity_minutes": round(sum(float(a.get("minutes") or 0) for a in activity)),
+                "activity_kcal": round(sum(float(a.get("kcal_estimate") or 0) for a in activity)),
+                "distance_km": round(sum(float(a.get("distance_km") or 0) for a in activity), 1),
                 "active_days": len({a["date"] for a in activity}), "active_sessions": len(activity)}
 
     current_summary, previous_summary = await summarize(current_dates), await summarize(previous_dates)
